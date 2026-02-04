@@ -1,0 +1,303 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Exam;
+use App\Models\ExamSession;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
+
+/**
+ * Controller for exam sessions (student taking exams).
+ * Handles the complete exam-taking flow including start, answer submission, and finish.
+ */
+class ExamSessionController extends Controller
+{
+    /**
+     * Display available exams for students.
+     */
+    public function availableExams(): View
+    {
+        $now = now();
+        
+        $exams = Exam::where('is_active', true)
+            ->where('available_from', '<=', $now)
+            ->where('available_until', '>=', $now)
+            ->withCount('questions')
+            ->orderBy('available_until')
+            ->get();
+
+        // Get user's existing sessions
+        $userSessions = Auth::user()->examSessions()
+            ->pluck('status', 'exam_id')
+            ->toArray();
+
+        return view('student.exams.available', compact('exams', 'userSessions'));
+    }
+
+    /**
+     * Show consent page before starting exam.
+     */
+    public function showConsent(Exam $exam): View|RedirectResponse
+    {
+        if (!$exam->isAvailable()) {
+            return redirect()
+                ->route('student.exams.available')
+                ->with('error', 'This exam is not currently available.');
+        }
+
+        // Check if user already has a completed session
+        $existingSession = Auth::user()->examSessions()
+            ->where('exam_id', $exam->id)
+            ->whereIn('status', ['completed', 'flagged'])
+            ->first();
+
+        if ($existingSession) {
+            return redirect()
+                ->route('student.exams.available')
+                ->with('error', 'You have already completed this exam.');
+        }
+
+        return view('student.exams.consent', compact('exam'));
+    }
+
+    /**
+     * Start an exam session after consent.
+     */
+    public function start(Request $request, Exam $exam): RedirectResponse
+    {
+        if (!$exam->isAvailable()) {
+            return redirect()
+                ->route('student.exams.available')
+                ->with('error', 'This exam is not currently available.');
+        }
+
+        // Check for existing active session
+        $existingSession = Auth::user()->examSessions()
+            ->where('exam_id', $exam->id)
+            ->where('status', 'in_progress')
+            ->first();
+
+        if ($existingSession) {
+            return redirect()->route('student.exams.take', $existingSession);
+        }
+
+        // Check for completed session
+        $completedSession = Auth::user()->examSessions()
+            ->where('exam_id', $exam->id)
+            ->whereIn('status', ['completed', 'flagged'])
+            ->first();
+
+        if ($completedSession) {
+            return redirect()
+                ->route('student.exams.available')
+                ->with('error', 'You have already completed this exam.');
+        }
+
+        // Create new session
+        $session = ExamSession::create([
+            'exam_id' => $exam->id,
+            'user_id' => Auth::id(),
+            'started_at' => now(),
+            'status' => 'in_progress',
+            'consent_given' => true,
+            'camera_granted' => $request->boolean('camera_granted'),
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'answers' => [],
+        ]);
+
+        return redirect()->route('student.exams.take', $session);
+    }
+
+    /**
+     * Display the exam-taking interface.
+     */
+    public function take(ExamSession $session): View|RedirectResponse
+    {
+        // Authorize access
+        if ($session->user_id !== Auth::id()) {
+            abort(403);
+        }
+
+        // Check if session is still valid
+        if ($session->status !== 'in_progress') {
+            return redirect()
+                ->route('student.exams.result', $session)
+                ->with('info', 'This exam session has ended.');
+        }
+
+        // Check if time has expired
+        if ($session->hasExpired()) {
+            $this->finishSession($session);
+            return redirect()
+                ->route('student.exams.result', $session)
+                ->with('info', 'Time has expired. Your answers have been submitted.');
+        }
+
+        $exam = $session->exam;
+        $questions = $exam->questions;
+
+        // Shuffle if enabled
+        if ($exam->shuffle_questions) {
+            $questions = $questions->shuffle();
+        }
+
+        return view('student.exams.take', compact('session', 'exam', 'questions'));
+    }
+
+    /**
+     * Save answer for a question (AJAX).
+     */
+    public function saveAnswer(Request $request, ExamSession $session): JsonResponse
+    {
+        if ($session->user_id !== Auth::id()) {
+            return response()->json(['error' => 'Unauthorized'], 403);
+        }
+
+        if ($session->status !== 'in_progress') {
+            return response()->json(['error' => 'Session ended'], 400);
+        }
+
+        if ($session->hasExpired()) {
+            $this->finishSession($session);
+            return response()->json(['error' => 'Time expired', 'redirect' => route('student.exams.result', $session)], 400);
+        }
+
+        $validated = $request->validate([
+            'question_id' => 'required|integer|exists:questions,id',
+            'answer' => 'nullable|integer|min:0',
+        ]);
+
+        // Verify question belongs to this exam
+        $question = $session->exam->questions()->find($validated['question_id']);
+        if (!$question) {
+            return response()->json(['error' => 'Invalid question'], 400);
+        }
+
+        // Update answers
+        $answers = $session->answers ?? [];
+        if ($validated['answer'] !== null) {
+            $answers[$validated['question_id']] = $validated['answer'];
+        } else {
+            unset($answers[$validated['question_id']]);
+        }
+        
+        $session->update(['answers' => $answers]);
+
+        return response()->json([
+            'success' => true,
+            'answered_count' => count($answers),
+            'remaining_time' => $session->remaining_time,
+        ]);
+    }
+
+    /**
+     * Submit exam (finish session).
+     */
+    public function submit(Request $request, ExamSession $session): RedirectResponse|JsonResponse
+    {
+        if ($session->user_id !== Auth::id()) {
+            if ($request->expectsJson()) {
+                return response()->json(['error' => 'Unauthorized'], 403);
+            }
+            abort(403);
+        }
+
+        if ($session->status !== 'in_progress') {
+            if ($request->expectsJson()) {
+                return response()->json(['redirect' => route('student.exams.result', $session)]);
+            }
+            return redirect()->route('student.exams.result', $session);
+        }
+
+        $this->finishSession($session);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'redirect' => route('student.exams.result', $session),
+            ]);
+        }
+
+        return redirect()
+            ->route('student.exams.result', $session)
+            ->with('success', 'Exam submitted successfully.');
+    }
+
+    /**
+     * Display exam result.
+     */
+    public function result(ExamSession $session): View
+    {
+        if ($session->user_id !== Auth::id()) {
+            abort(403);
+        }
+
+        $session->load(['exam.questions', 'proctoringEvents' => function($query) {
+            $query->orderBy('created_at', 'desc')->limit(20);
+        }]);
+
+        return view('student.exams.result', compact('session'));
+    }
+
+    /**
+     * Track tab switch or reload (AJAX).
+     */
+    public function trackEvent(Request $request, ExamSession $session): JsonResponse
+    {
+        if ($session->user_id !== Auth::id()) {
+            return response()->json(['error' => 'Unauthorized'], 403);
+        }
+
+        $validated = $request->validate([
+            'event_type' => 'required|in:tab_switch,reload',
+        ]);
+
+        if ($validated['event_type'] === 'tab_switch') {
+            $session->increment('tab_switches');
+        } else {
+            $session->increment('reload_attempts');
+        }
+
+        return response()->json(['success' => true]);
+    }
+
+    /**
+     * Get session status (for polling).
+     */
+    public function status(ExamSession $session): JsonResponse
+    {
+        if ($session->user_id !== Auth::id()) {
+            return response()->json(['error' => 'Unauthorized'], 403);
+        }
+
+        return response()->json([
+            'status' => $session->status,
+            'remaining_time' => $session->remaining_time,
+            'proctoring_score' => $session->proctoring_score,
+            'answered_count' => count($session->answers ?? []),
+        ]);
+    }
+
+    /**
+     * Finish the exam session and calculate score.
+     */
+    private function finishSession(ExamSession $session): void
+    {
+        $session->calculateScore();
+        
+        // Determine final status based on proctoring score
+        $status = $session->isHighRisk() ? 'flagged' : 'completed';
+        
+        $session->update([
+            'ended_at' => now(),
+            'status' => $status,
+            'score' => $session->score,
+            'total_points' => $session->total_points,
+        ]);
+    }
+}
