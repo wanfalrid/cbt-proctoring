@@ -265,6 +265,7 @@
 
         if (modal) {
             modal.classList.remove("hidden");
+            modal.style.display = "flex";
         }
     };
 
@@ -275,6 +276,7 @@
         const modal = document.getElementById("submit-modal");
         if (modal) {
             modal.classList.add("hidden");
+            modal.style.display = "none";
         }
     };
 
@@ -285,9 +287,22 @@
         if (isSubmitting) return;
         isSubmitting = true;
 
+        // Disable submit button in modal
+        const submitBtn = document.querySelector(
+            '#submit-modal button[onclick="confirmSubmit()"]',
+        );
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = "Submitting...";
+        }
+
         // Stop proctoring
         if (proctoring) {
-            await proctoring.stop();
+            try {
+                await proctoring.stop();
+            } catch (e) {
+                console.warn("[Exam] Error stopping proctoring:", e);
+            }
         }
 
         // Clear timer
@@ -299,6 +314,8 @@
         window.removeEventListener("beforeunload", handleBeforeUnload);
 
         try {
+            console.log("[Exam] Submitting to:", config.routes.submit);
+
             const response = await fetch(config.routes.submit, {
                 method: "POST",
                 headers: {
@@ -308,17 +325,36 @@
                 },
             });
 
+            console.log("[Exam] Response status:", response.status);
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
             const data = await response.json();
+            console.log("[Exam] Response data:", data);
 
             if (data.redirect) {
                 window.location.href = data.redirect;
             } else if (data.success) {
                 window.location.href = config.routes.result;
+            } else {
+                throw new Error("No redirect URL received");
             }
         } catch (error) {
             console.error("[Exam] Submit failed:", error);
-            alert("Failed to submit exam. Please try again.");
+            alert(
+                "Failed to submit exam: " +
+                    error.message +
+                    ". Please try again.",
+            );
             isSubmitting = false;
+
+            // Re-enable submit button
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = "Submit";
+            }
         }
     };
 

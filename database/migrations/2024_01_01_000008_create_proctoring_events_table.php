@@ -37,6 +37,7 @@ return new class extends Migration
             $table->integer('score_delta')->default(0); // Points added for this event
             $table->integer('duration_ms')->nullable(); // Duration of violation in ms
             $table->json('metadata')->nullable(); // Additional event data
+            $table->text('snapshot')->nullable(); // Base64 encoded image snapshot
             
             $table->timestamps();
             

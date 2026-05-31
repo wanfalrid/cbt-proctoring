@@ -1,132 +1,135 @@
 {{-- Supervisor: Edit Exam --}}
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            {{ __('Edit Exam') }}
+        <h2 class="font-extrabold text-2xl text-white leading-tight">
+            {{ __('Edit Ujian') }}
         </h2>
     </x-slot>
 
     <div class="py-12">
         <div class="max-w-3xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
-                <form action="{{ route('supervisor.exams.update', $exam) }}" method="POST" class="p-6">
+            <div class="bg-[#0e1322]/50 border border-slate-800/80 shadow-2xl rounded-2xl p-8 backdrop-blur">
+                <form action="{{ route('supervisor.exams.update', $exam) }}" method="POST">
                     @csrf
                     @method('PUT')
 
                     <div class="space-y-6">
                         <!-- Title -->
                         <div>
-                            <label for="title" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                Exam Title <span class="text-red-500">*</span>
-                            </label>
-                            <input type="text" name="title" id="title" required
-                                   value="{{ old('title', $exam->title) }}"
-                                   class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                            <x-input-label for="title" :value="__('Judul Ujian')" />
+                            <x-text-input type="text" name="title" id="title" required
+                                          value="{{ old('title', $exam->title) }}"
+                                          class="mt-2 block w-full" />
                             @error('title')
-                                <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                                <p class="mt-1.5 text-xs text-rose-455 font-semibold">{{ $message }}</p>
                             @enderror
                         </div>
 
                         <!-- Description -->
                         <div>
-                            <label for="description" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                Description
-                            </label>
+                            <x-input-label for="description" :value="__('Deskripsi Ujian (Opsional)')" />
                             <textarea name="description" id="description" rows="3"
-                                      class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 shadow-sm focus:border-blue-500 focus:ring-blue-500">{{ old('description', $exam->description) }}</textarea>
+                                      class="mt-2 block w-full bg-slate-950 border border-slate-800/80 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded-xl shadow-inner text-slate-200 text-sm py-2.5 px-4 transition duration-150">{{ old('description', $exam->description) }}</textarea>
                         </div>
 
-                        <div class="grid grid-cols-2 gap-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <!-- Duration -->
                             <div>
-                                <label for="duration_minutes" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                    Duration (minutes) <span class="text-red-500">*</span>
-                                </label>
-                                <input type="number" name="duration_minutes" id="duration_minutes" required
-                                       value="{{ old('duration_minutes', $exam->duration_minutes) }}" min="5" max="480"
-                                       class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                                <x-input-label for="duration_minutes" :value="__('Durasi (Menit)')" />
+                                <x-text-input type="number" name="duration_minutes" id="duration_minutes" required
+                                              value="{{ old('duration_minutes', $exam->duration_minutes) }}" min="5" max="480"
+                                              class="mt-2 block w-full" />
+                                @error('duration_minutes')
+                                    <p class="mt-1.5 text-xs text-rose-455 font-semibold">{{ $message }}</p>
+                                @enderror
                             </div>
 
                             <!-- Passing Score -->
                             <div>
-                                <label for="passing_score" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                    Passing Score (%) <span class="text-red-500">*</span>
-                                </label>
-                                <input type="number" name="passing_score" id="passing_score" required
-                                       value="{{ old('passing_score', $exam->passing_score) }}" min="0" max="100"
-                                       class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                                <x-input-label for="passing_score" :value="__('Nilai Kelulusan (%)')" />
+                                <x-text-input type="number" name="passing_score" id="passing_score" required
+                                              value="{{ old('passing_score', $exam->passing_score) }}" min="0" max="100"
+                                              class="mt-2 block w-full" />
+                                @error('passing_score')
+                                    <p class="mt-1.5 text-xs text-rose-455 font-semibold">{{ $message }}</p>
+                                @enderror
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-2 gap-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <!-- Available From -->
                             <div>
-                                <label for="available_from" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                    Available From <span class="text-red-500">*</span>
-                                </label>
-                                <input type="datetime-local" name="available_from" id="available_from" required
-                                       value="{{ old('available_from', $exam->available_from->format('Y-m-d\TH:i')) }}"
-                                       class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                                <x-input-label for="available_from" :value="__('Mulai Tersedia')" />
+                                <x-text-input type="datetime-local" name="available_from" id="available_from" required
+                                              value="{{ old('available_from', $exam->available_from->format('Y-m-d\TH:i')) }}"
+                                              class="mt-2 block w-full text-slate-300 font-semibold" />
+                                @error('available_from')
+                                    <p class="mt-1.5 text-xs text-rose-455 font-semibold">{{ $message }}</p>
+                                @enderror
                             </div>
 
                             <!-- Available Until -->
                             <div>
-                                <label for="available_until" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                    Available Until <span class="text-red-500">*</span>
-                                </label>
-                                <input type="datetime-local" name="available_until" id="available_until" required
-                                       value="{{ old('available_until', $exam->available_until->format('Y-m-d\TH:i')) }}"
-                                       class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                                <x-input-label for="available_until" :value="__('Selesai Tersedia')" />
+                                <x-text-input type="datetime-local" name="available_until" id="available_until" required
+                                              value="{{ old('available_until', $exam->available_until->format('Y-m-d\TH:i')) }}"
+                                              class="mt-2 block w-full text-slate-300 font-semibold" />
+                                @error('available_until')
+                                    <p class="mt-1.5 text-xs text-rose-455 font-semibold">{{ $message }}</p>
+                                @enderror
                             </div>
                         </div>
 
                         <!-- Max Proctoring Score -->
                         <div>
-                            <label for="max_proctoring_score" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                Max Proctoring Score <span class="text-red-500">*</span>
-                            </label>
-                            <input type="number" name="max_proctoring_score" id="max_proctoring_score" required
-                                   value="{{ old('max_proctoring_score', $exam->max_proctoring_score) }}" min="10" max="200"
-                                   class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                            <x-input-label for="max_proctoring_score" :value="__('Ambang Batas Pelanggaran (Skor Maksimal)')" />
+                            <x-text-input type="number" name="max_proctoring_score" id="max_proctoring_score" required
+                                          value="{{ old('max_proctoring_score', $exam->max_proctoring_score) }}" min="10" max="200"
+                                          class="mt-2 block w-full" />
+                            <p class="mt-2 text-xs text-slate-500 font-medium">
+                                Sesi peserta yang melebihi skor ini akan ditandai secara otomatis untuk ditinjau ulang.
+                            </p>
+                            @error('max_proctoring_score')
+                                <p class="mt-1.5 text-xs text-rose-455 font-semibold">{{ $message }}</p>
+                            @enderror
                         </div>
 
                         <!-- Options -->
-                        <div class="space-y-3">
-                            <label class="flex items-center">
+                        <div class="space-y-3 bg-slate-950/40 border border-slate-850 p-4.5 rounded-xl">
+                            <label class="flex items-center cursor-pointer select-none">
                                 <input type="checkbox" name="is_active" value="1"
                                        {{ old('is_active', $exam->is_active) ? 'checked' : '' }}
-                                       class="rounded border-gray-300 text-blue-600 shadow-sm focus:ring-blue-500">
-                                <span class="ml-2 text-sm text-gray-700 dark:text-gray-300">Exam is active</span>
+                                       class="rounded border-slate-800 bg-slate-950 text-indigo-650 focus:ring-indigo-650/40 h-4 w-4 transition">
+                                <span class="ml-2.5 text-xs font-semibold text-slate-300">Ujian ini aktif (dapat diakses peserta)</span>
                             </label>
-                            <label class="flex items-center">
+                            <label class="flex items-center cursor-pointer select-none">
                                 <input type="checkbox" name="shuffle_questions" value="1"
                                        {{ old('shuffle_questions', $exam->shuffle_questions) ? 'checked' : '' }}
-                                       class="rounded border-gray-300 text-blue-600 shadow-sm focus:ring-blue-500">
-                                <span class="ml-2 text-sm text-gray-700 dark:text-gray-300">Shuffle questions</span>
+                                       class="rounded border-slate-800 bg-slate-950 text-indigo-650 focus:ring-indigo-650/40 h-4 w-4 transition">
+                                <span class="ml-2.5 text-xs font-semibold text-slate-300">Acak urutan soal untuk setiap peserta</span>
                             </label>
-                            <label class="flex items-center">
+                            <label class="flex items-center cursor-pointer select-none">
                                 <input type="checkbox" name="shuffle_options" value="1"
                                        {{ old('shuffle_options', $exam->shuffle_options) ? 'checked' : '' }}
-                                       class="rounded border-gray-300 text-blue-600 shadow-sm focus:ring-blue-500">
-                                <span class="ml-2 text-sm text-gray-700 dark:text-gray-300">Shuffle options</span>
+                                       class="rounded border-slate-800 bg-slate-950 text-indigo-650 focus:ring-indigo-650/40 h-4 w-4 transition">
+                                <span class="ml-2.5 text-xs font-semibold text-slate-300">Acak urutan pilihan jawaban untuk setiap soal</span>
                             </label>
                         </div>
                     </div>
 
-                    <div class="mt-8 flex items-center justify-between">
+                    <div class="mt-8 flex items-center justify-between border-t border-slate-800/60 pt-6">
                         <a href="{{ route('supervisor.exams.show', $exam) }}" 
-                           class="text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200">
-                            ← Cancel
+                           class="text-xs font-bold uppercase tracking-wider text-slate-455 hover:text-white transition">
+                            ← Batal
                         </a>
-                        <div class="space-x-3">
+                        <div class="flex items-center gap-3">
                             <a href="{{ route('supervisor.exams.questions.create', $exam) }}" 
-                               class="px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700">
-                                Manage Questions
+                               class="inline-flex items-center gap-1.5 px-4 py-2.5 border border-slate-800 hover:border-slate-700 bg-[#090d16]/65 hover:bg-[#090d16]/90 rounded-xl text-xs font-bold text-slate-400 hover:text-white transition shadow-lg shadow-black/10">
+                                Kelola Soal
                             </a>
-                            <button type="submit" 
-                                    class="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition">
-                                Update Exam
-                            </button>
+                            <x-primary-button>
+                                Simpan Perubahan
+                            </x-primary-button>
                         </div>
                     </div>
                 </form>

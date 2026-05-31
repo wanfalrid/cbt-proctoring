@@ -1,128 +1,153 @@
 {{-- Student: Consent Page Before Exam --}}
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            {{ __('Exam Consent') }}
-        </h2>
+        <div class="flex items-center justify-between">
+            <h2 class="font-extrabold text-2xl text-white leading-tight">
+                {{ __('Persetujuan & Verifikasi Perangkat') }}
+            </h2>
+            <a href="{{ route('student.exams.available') }}" 
+               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-800 hover:border-slate-700 bg-slate-900/60 text-xs font-semibold text-slate-400 hover:text-white transition">
+                <span>← Kembali</span>
+            </a>
+        </div>
     </x-slot>
 
     <div class="py-12">
-        <div class="max-w-3xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6">
-                    <h3 class="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-4">
-                        {{ $exam->title }}
-                    </h3>
-
-                    @if($exam->description)
-                        <p class="text-gray-600 dark:text-gray-400 mb-6">
-                            {{ $exam->description }}
-                        </p>
-                    @endif
-
-                    <!-- Exam Info -->
-                    <div class="bg-gray-50 dark:bg-gray-700 rounded-lg p-4 mb-6">
-                        <h4 class="font-semibold text-gray-900 dark:text-gray-100 mb-3">Exam Information</h4>
-                        <div class="grid grid-cols-2 gap-4 text-sm">
-                            <div>
-                                <span class="text-gray-500 dark:text-gray-400">Duration:</span>
-                                <span class="ml-2 text-gray-900 dark:text-gray-100">{{ $exam->duration_minutes }} minutes</span>
-                            </div>
-                            <div>
-                                <span class="text-gray-500 dark:text-gray-400">Questions:</span>
-                                <span class="ml-2 text-gray-900 dark:text-gray-100">{{ $exam->questions()->count() }}</span>
-                            </div>
-                            <div>
-                                <span class="text-gray-500 dark:text-gray-400">Passing Score:</span>
-                                <span class="ml-2 text-gray-900 dark:text-gray-100">{{ $exam->passing_score }}%</span>
-                            </div>
-                            <div>
-                                <span class="text-gray-500 dark:text-gray-400">Available Until:</span>
-                                <span class="ml-2 text-gray-900 dark:text-gray-100">{{ $exam->available_until->format('M d, Y H:i') }}</span>
-                            </div>
-                        </div>
+        <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
+            <div class="bg-[#0e1322]/50 border border-slate-800/80 shadow-2xl rounded-2xl overflow-hidden backdrop-blur">
+                <div class="p-6 sm:p-8">
+                    <div class="border-b border-slate-800/60 pb-6 mb-6">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-indigo-500/10 border border-indigo-500/20 text-indigo-400">
+                            Sesi Ujian Cerdas
+                        </span>
+                        <h3 class="text-2xl font-extrabold text-white mt-2 leading-tight">
+                            {{ $exam->title }}
+                        </h3>
+                        @if($exam->description)
+                            <p class="text-slate-450 text-sm mt-3 leading-relaxed">
+                                {{ $exam->description }}
+                            </p>
+                        @endif
                     </div>
 
-                    <!-- Privacy Notice -->
-                    <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 mb-6">
-                        <div class="flex">
-                            <svg class="w-6 h-6 text-blue-600 dark:text-blue-400 mr-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                            </svg>
-                            <div>
-                                <h4 class="font-semibold text-blue-800 dark:text-blue-300 mb-2">Privacy & Proctoring Notice</h4>
-                                <p class="text-sm text-blue-700 dark:text-blue-400 mb-2">
-                                    This exam uses AI-powered proctoring to ensure academic integrity. Please read the following carefully:
-                                </p>
-                                <ul class="text-sm text-blue-700 dark:text-blue-400 list-disc list-inside space-y-1">
-                                    <li><strong>Camera Access Required:</strong> Your webcam will be used during the exam.</li>
-                                    <li><strong>No Video Recording:</strong> Video is processed locally in your browser and is <strong>NOT</strong> recorded or stored.</li>
-                                    <li><strong>Local Processing:</strong> All AI face detection runs entirely in your browser.</li>
-                                    <li><strong>Data Collected:</strong> Only numeric data (head position angles, face detection status) is sent to the server.</li>
-                                    <li><strong>No Face Recognition:</strong> The system does not perform biometric identification.</li>
-                                </ul>
+                    <!-- Layout: Left Info & Privacy Rules, Right Video Cam Test -->
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+                        
+                        <!-- Left Panel: Info & Guides (7 cols) -->
+                        <div class="md:col-span-7 flex flex-col gap-6">
+                            
+                            <!-- Exam Info Stats Card -->
+                            <div class="bg-[#090d16]/50 border border-slate-800/60 rounded-xl p-4.5">
+                                <h4 class="font-bold text-xs uppercase tracking-wider text-indigo-450 mb-3.5">Informasi Ujian</h4>
+                                <div class="grid grid-cols-2 gap-y-3.5 gap-x-4 text-xs font-medium text-slate-400">
+                                    <div class="flex flex-col gap-0.5">
+                                        <span class="text-[10px] uppercase text-slate-550">Durasi Pengerjaan</span>
+                                        <span class="text-slate-200 text-sm font-semibold">{{ $exam->duration_minutes }} Menit</span>
+                                    </div>
+                                    <div class="flex flex-col gap-0.5">
+                                        <span class="text-[10px] uppercase text-slate-550">Jumlah Soal</span>
+                                        <span class="text-slate-200 text-sm font-semibold">{{ $exam->questions()->count() }} Butir</span>
+                                    </div>
+                                    <div class="flex flex-col gap-0.5">
+                                        <span class="text-[10px] uppercase text-slate-550">Batas Kelulusan</span>
+                                        <span class="text-emerald-450 text-sm font-semibold">{{ $exam->passing_score }}%</span>
+                                    </div>
+                                    <div class="flex flex-col gap-0.5">
+                                        <span class="text-[10px] uppercase text-slate-550">Sesi Berlaku</span>
+                                        <span class="text-slate-250 text-sm font-semibold">{{ $exam->available_until->format('d M, Y H:i') }}</span>
+                                    </div>
+                                </div>
                             </div>
-                        </div>
-                    </div>
 
-                    <!-- Rules -->
-                    <div class="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4 mb-6">
-                        <div class="flex">
-                            <svg class="w-6 h-6 text-yellow-600 dark:text-yellow-400 mr-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
-                            </svg>
-                            <div>
-                                <h4 class="font-semibold text-yellow-800 dark:text-yellow-300 mb-2">Exam Rules</h4>
-                                <ul class="text-sm text-yellow-700 dark:text-yellow-400 list-disc list-inside space-y-1">
-                                    <li>Keep your face visible to the camera throughout the exam.</li>
-                                    <li>Do not switch browser tabs or windows during the exam.</li>
-                                    <li>Do not look away from the screen for extended periods.</li>
-                                    <li>Only one person should be visible in the camera frame.</li>
-                                    <li>The exam will auto-submit when time expires.</li>
-                                    <li>Refreshing the page will be tracked but your answers are saved.</li>
-                                </ul>
+                            <!-- Privacy Notice Box -->
+                            <div class="bg-indigo-500/5 border border-indigo-500/10 rounded-xl p-4.5">
+                                <div class="flex gap-3.5">
+                                    <div class="w-8 h-8 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <h4 class="font-bold text-xs uppercase tracking-wider text-indigo-400 mb-1.5">Pernyataan Privasi & Keamanan</h4>
+                                        <p class="text-[11px] text-slate-400 leading-relaxed mb-3">
+                                            Ujian ini menggunakan sistem pengawasan AI lokal demi integritas akademik. Mohon perhatikan hak-hak Anda:
+                                        </p>
+                                        <ul class="text-[11px] text-slate-400 list-disc list-inside space-y-1.5 leading-normal">
+                                            <li><strong class="text-slate-200">Kamera Wajib Aktif:</strong> Web kamera Anda akan melacak posisi wajah Anda.</li>
+                                            <li><strong class="text-slate-200">Video Tidak Diunggah:</strong> Pemrosesan video berjalan 100% lokal di browser Anda. Tidak ada video yang direkam atau disimpan di server.</li>
+                                            <li><strong class="text-indigo-400">Parameter Numerik:</strong> Hanya angka posisi wajah & tab switch yang dilaporkan ke pengawas.</li>
+                                        </ul>
+                                    </div>
+                                </div>
                             </div>
-                        </div>
-                    </div>
 
-                    <!-- Camera Test -->
-                    <div class="mb-6">
-                        <h4 class="font-semibold text-gray-900 dark:text-gray-100 mb-3">Camera Test</h4>
-                        <div class="relative bg-gray-900 rounded-lg overflow-hidden" style="max-width: 320px;">
-                            <video id="camera-test" autoplay playsinline muted class="w-full h-auto"></video>
-                            <div id="camera-status" class="absolute bottom-2 left-2 px-2 py-1 rounded text-xs font-medium bg-gray-800 text-gray-300">
-                                Checking camera...
+                            <!-- Exam Rules Notice Box -->
+                            <div class="bg-amber-500/5 border border-amber-500/10 rounded-xl p-4.5">
+                                <div class="flex gap-3.5">
+                                    <div class="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <h4 class="font-bold text-xs uppercase tracking-wider text-amber-400 mb-1.5">Aturan Selama Ujian</h4>
+                                        <ul class="text-[11px] text-slate-400 list-disc list-inside space-y-1.5 leading-normal">
+                                            <li>Wajah harus terlihat jelas pada kamera sepanjang durasi ujian.</li>
+                                            <li>Dilarang berpindah tab browser atau meminimalkan jendela ujian.</li>
+                                            <li>Hanya diperbolehkan satu wajah yang berada di depan kamera.</li>
+                                            <li>Ujian akan berakhir dan tersimpan secara otomatis bila waktu habis.</li>
+                                        </ul>
+                                    </div>
+                                </div>
                             </div>
+
                         </div>
-                        <p id="camera-error" class="mt-2 text-sm text-red-600 dark:text-red-400 hidden"></p>
+
+                        <!-- Right Panel: Camera Capture Test (5 cols) -->
+                        <div class="md:col-span-5 flex flex-col gap-6 w-full items-center">
+                            
+                            <h4 class="font-bold text-xs uppercase tracking-wider text-slate-400 self-start">Uji Coba Kamera web</h4>
+                            
+                            <div class="relative w-full aspect-[4/3] rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 shadow-inner flex items-center justify-center group">
+                                <!-- Scanning Overlay Matrix Grid -->
+                                <div class="absolute inset-0 bg-[linear-gradient(rgba(99,102,241,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(99,102,241,0.02)_1px,transparent_1px)] bg-[size:10px_10px] z-0"></div>
+                                
+                                <video id="camera-test" autoplay playsinline muted class="w-full h-full object-cover scale-x-[-1] z-10"></video>
+                                
+                                <div id="camera-status" class="absolute bottom-3 left-3 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-900 border border-slate-800 text-slate-400 z-25 transition">
+                                    Mempersiapkan Kamera...
+                                </div>
+                            </div>
+                            
+                            <p id="camera-error" class="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 px-3.5 py-2.5 rounded-xl hidden w-full text-center leading-normal"></p>
+
+                            <!-- Form and Actions -->
+                            <form id="consent-form" action="{{ route('student.exams.start', $exam) }}" method="POST" class="w-full">
+                                @csrf
+                                <input type="hidden" name="camera_granted" id="camera-granted" value="0">
+
+                                <div class="mb-6 bg-slate-900/40 border border-slate-800/60 p-4 rounded-xl">
+                                    <label class="flex items-start cursor-pointer">
+                                        <input type="checkbox" id="consent-checkbox" required 
+                                               class="mt-1 rounded-md border-slate-800 bg-slate-950 text-indigo-600 focus:ring-indigo-500 focus:ring-offset-slate-950">
+                                        <span class="ml-3 text-xs text-slate-350 leading-relaxed select-none">
+                                            Saya memahami dan menyetujui bahwa ujian ini menggunakan pengawasan kamera lokal. Saya bersedia wajah saya dianalisis oleh AI di browser demi ketertiban ujian.
+                                        </span>
+                                    </label>
+                                </div>
+
+                                <button type="submit" id="start-btn" disabled
+                                        class="w-full inline-flex items-center justify-center px-6 py-4 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white rounded-xl text-sm font-bold uppercase tracking-wider shadow-lg shadow-indigo-600/10 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 disabled:border-slate-800 disabled:cursor-not-allowed disabled:shadow-none transition duration-150 gap-2">
+                                    <span>Akses Lembar Soal Ujian</span>
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7" />
+                                    </svg>
+                                </button>
+                            </form>
+
+                        </div>
+
                     </div>
-
-                    <!-- Consent Form -->
-                    <form id="consent-form" action="{{ route('student.exams.start', $exam) }}" method="POST">
-                        @csrf
-                        <input type="hidden" name="camera_granted" id="camera-granted" value="0">
-
-                        <div class="mb-6">
-                            <label class="flex items-start">
-                                <input type="checkbox" id="consent-checkbox" required 
-                                       class="mt-1 rounded border-gray-300 text-blue-600 shadow-sm focus:ring-blue-500">
-                                <span class="ml-3 text-sm text-gray-700 dark:text-gray-300">
-                                    I understand and agree that this exam uses camera-based proctoring. I consent to have my camera processed locally for monitoring purposes. I understand that <strong>no video is recorded or stored</strong>, and only numeric behavioral data is collected.
-                                </span>
-                            </label>
-                        </div>
-
-                        <div class="flex items-center justify-between">
-                            <a href="{{ route('student.exams.available') }}" 
-                               class="text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200">
-                                ← Back to Exams
-                            </a>
-                            <button type="submit" id="start-btn" disabled
-                                    class="px-6 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-semibold rounded-lg transition">
-                                Start Exam
-                            </button>
-                        </div>
-                    </form>
                 </div>
             </div>
         </div>
@@ -150,16 +175,16 @@
                     video.srcObject = stream;
                     cameraGranted = true;
                     cameraGrantedInput.value = '1';
-                    status.textContent = 'Camera ready';
-                    status.classList.remove('bg-gray-800', 'text-gray-300');
-                    status.classList.add('bg-green-600', 'text-white');
+                    status.textContent = 'KAMERA AKTIF';
+                    status.classList.remove('text-slate-400', 'bg-slate-900', 'border-slate-800');
+                    status.classList.add('bg-emerald-500/80', 'text-white', 'border-emerald-500/20');
                     updateStartButton();
                 } catch (err) {
                     cameraGranted = false;
-                    status.textContent = 'Camera denied';
-                    status.classList.remove('bg-gray-800', 'text-gray-300');
-                    status.classList.add('bg-red-600', 'text-white');
-                    errorEl.textContent = 'Camera access is required for this exam. Please allow camera access and refresh the page.';
+                    status.textContent = 'KAMERA DITOLAK';
+                    status.classList.remove('text-slate-400', 'bg-slate-900', 'border-slate-800');
+                    status.classList.add('bg-rose-500/80', 'text-white', 'border-rose-500/20');
+                    errorEl.textContent = 'Akses kamera ditolak. Silakan izinkan kamera pada browser Anda lalu muat ulang halaman ini.';
                     errorEl.classList.remove('hidden');
                 }
             }

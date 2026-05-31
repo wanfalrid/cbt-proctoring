@@ -4,6 +4,7 @@
  * This module handles client-side AI-based proctoring using MediaPipe Face Detection.
  * All video processing happens locally in the browser - NO video is recorded or transmitted.
  * Only numeric data (head pose angles, face detection status) is sent to the server.
+ * When a suspicious event occurs, a snapshot is captured and sent to the server.
  *
  * @author CBT Proctoring System
  * @license MIT
@@ -12,6 +13,7 @@
  * - Video is processed locally and never leaves the browser
  * - No biometric identification or face recognition
  * - Only behavioral metrics are collected
+ * - Snapshots only captured during suspicious events with user consent
  * - User consent is required before starting
  */
 
@@ -43,6 +45,11 @@ class ProctoringModule {
                 multiFace: 5,
                 tabSwitch: 3,
             },
+
+            // Snapshot settings
+            captureSnapshot: true, // Whether to capture snapshots on violations
+            snapshotQuality: 0.6, // JPEG quality (0-1)
+            snapshotMaxWidth: 320, // Max width for snapshot
         };
 
         // State
@@ -73,6 +80,7 @@ class ProctoringModule {
 
         // Elements
         this.video = null;
+        this.canvas = null; // Canvas for snapshot capture
         this.faceDetector = null;
 
         // Intervals
@@ -98,6 +106,9 @@ class ProctoringModule {
                 throw new Error("Proctoring video element not found");
             }
 
+            // Create canvas for snapshot capture
+            this.canvas = document.createElement("canvas");
+
             // Request webcam access
             const stream = await navigator.mediaDevices.getUserMedia({
                 video: {
@@ -110,6 +121,13 @@ class ProctoringModule {
 
             this.video.srcObject = stream;
             await this.video.play();
+
+            // Wait for video metadata to be fully loaded and have non-zero dimensions
+            if (this.video.readyState < 2 || this.video.videoWidth === 0) {
+                await new Promise((resolve) => {
+                    this.video.addEventListener("loadeddata", resolve, { once: true });
+                });
+            }
 
             // Initialize MediaPipe Face Detection
             await this.initializeFaceDetector();
@@ -235,6 +253,51 @@ class ProctoringModule {
     }
 
     /**
+     * Capture a snapshot from the video.
+     * Returns base64 encoded JPEG image.
+     */
+    captureSnapshot() {
+        if (!this.video || !this.config.captureSnapshot) {
+            return null;
+        }
+
+        try {
+            const videoWidth = this.video.videoWidth;
+            const videoHeight = this.video.videoHeight;
+
+            // Calculate scaled dimensions
+            const scale = Math.min(
+                1,
+                this.config.snapshotMaxWidth / videoWidth,
+            );
+            const width = Math.round(videoWidth * scale);
+            const height = Math.round(videoHeight * scale);
+
+            this.canvas.width = width;
+            this.canvas.height = height;
+
+            const ctx = this.canvas.getContext("2d");
+
+            // Mirror the image (since video is mirrored)
+            ctx.translate(width, 0);
+            ctx.scale(-1, 1);
+            ctx.drawImage(this.video, 0, 0, width, height);
+
+            // Convert to base64 JPEG
+            const dataUrl = this.canvas.toDataURL(
+                "image/jpeg",
+                this.config.snapshotQuality,
+            );
+
+            // Return only the base64 part (remove "data:image/jpeg;base64,")
+            return dataUrl.split(",")[1];
+        } catch (error) {
+            console.warn("[Proctoring] Snapshot capture failed:", error);
+            return null;
+        }
+    }
+
+    /**
      * Process face detection results from MediaPipe.
      * Extracts face presence and estimates head pose.
      */
@@ -281,52 +344,70 @@ class ProctoringModule {
      * Estimate head pose from face detection bounding box.
      * Uses geometric approximation since MediaPipe Face Detection
      * doesn't provide full landmarks like Face Mesh.
-     *
-     * This is a simplified estimation suitable for proctoring purposes.
      */
     estimateHeadPose(detection) {
+        if (!detection || !detection.boundingBox) {
+            return { yaw: 0, pitch: 0, roll: 0 };
+        }
+
         const bbox = detection.boundingBox;
 
-        // Get face center relative to frame center
-        const faceCenterX = bbox.xCenter;
-        const faceCenterY = bbox.yCenter;
+        // Extract bounding box dimensions (handle both lowercase and uppercase variations)
+        const xmin = bbox.xmin !== undefined ? bbox.xmin : (bbox.xMin !== undefined ? bbox.xMin : 0);
+        const ymin = bbox.ymin !== undefined ? bbox.ymin : (bbox.yMin !== undefined ? bbox.yMin : 0);
+        const width = bbox.width || 0;
+        const height = bbox.height || 0;
 
-        // Estimate yaw from horizontal position (0.5 is center)
-        // Scale to approximate degrees
-        const yaw = (faceCenterX - 0.5) * -60;
+        // Get face center relative to frame center (0.5 is center)
+        const faceCenterX = bbox.xCenter !== undefined ? bbox.xCenter : (xmin + width / 2);
+        const faceCenterY = bbox.yCenter !== undefined ? bbox.yCenter : (ymin + height / 2);
+
+        // Estimate yaw from horizontal position
+        let yaw = (faceCenterX - 0.5) * -60;
 
         // Estimate pitch from vertical position
-        const pitch = (faceCenterY - 0.5) * -40;
+        let pitch = (faceCenterY - 0.5) * -40;
 
         // Use bounding box aspect ratio for roll estimation
-        const aspectRatio = bbox.width / bbox.height;
-        const roll = (aspectRatio - 0.75) * 30;
+        const aspectRatio = height > 0 ? (width / height) : 1;
+        let roll = (aspectRatio - 0.75) * 30;
 
-        // If we have keypoints, use them for better estimation
-        if (detection.landmarks && detection.landmarks.length >= 6) {
-            // Keypoints: 0-right eye, 1-left eye, 2-nose, 3-mouth center, 4-right ear, 5-left ear
-            const rightEye = detection.landmarks[0];
-            const leftEye = detection.landmarks[1];
-            const nose = detection.landmarks[2];
+        // Fallback for safety to prevent NaN
+        if (isNaN(yaw)) yaw = 0;
+        if (isNaN(pitch)) pitch = 0;
+        if (isNaN(roll)) roll = 0;
 
-            // Better yaw estimation from eye-nose relationship
-            const eyeCenter = {
-                x: (rightEye.x + leftEye.x) / 2,
-                y: (rightEye.y + leftEye.y) / 2,
-            };
+        // Check for landmarks or relativeKeypoints to refine estimation
+        const landmarks = detection.landmarks || detection.relativeKeypoints;
+        if (landmarks && landmarks.length >= 6) {
+            const rightEye = landmarks[0];
+            const leftEye = landmarks[1];
+            const nose = landmarks[2];
 
-            const noseOffset = nose.x - eyeCenter.x;
-            const refinedYaw = noseOffset * -100;
+            if (rightEye && leftEye && nose) {
+                // Better yaw estimation from eye-nose relationship
+                const eyeCenter = {
+                    x: (rightEye.x + leftEye.x) / 2,
+                    y: (rightEye.y + leftEye.y) / 2,
+                };
 
-            // Better pitch from eye-nose vertical relationship
-            const eyeNoseDistance = nose.y - eyeCenter.y;
-            const refinedPitch = (eyeNoseDistance - 0.1) * -100;
+                const noseOffset = nose.x - eyeCenter.x;
+                const refinedYaw = noseOffset * -100;
 
-            return {
-                yaw: this.clamp(refinedYaw, -45, 45),
-                pitch: this.clamp(refinedPitch, -45, 45),
-                roll: this.clamp(roll, -30, 30),
-            };
+                // Better pitch from eye-nose vertical relationship
+                const eyeNoseDistance = nose.y - eyeCenter.y;
+                const refinedPitch = (eyeNoseDistance - 0.1) * -100;
+
+                const finalYaw = isNaN(refinedYaw) ? yaw : refinedYaw;
+                const finalPitch = isNaN(refinedPitch) ? pitch : refinedPitch;
+                const finalRoll = isNaN(roll) ? 0 : roll;
+
+                return {
+                    yaw: this.clamp(finalYaw, -45, 45),
+                    pitch: this.clamp(finalPitch, -45, 45),
+                    roll: this.clamp(finalRoll, -30, 30),
+                };
+            }
         }
 
         return {
@@ -352,9 +433,14 @@ class ProctoringModule {
             if (!this.state.faceMissingEventSent) {
                 this.state.faceMissingEventSent = true;
                 this.state.currentScore += this.config.scores.faceMissing;
-                this.sendEvent("face_missing", "warning", {
-                    duration_ms: faceMissingDuration,
-                });
+                this.sendEvent(
+                    "face_missing",
+                    "warning",
+                    {
+                        duration_ms: faceMissingDuration,
+                    },
+                    true,
+                ); // Capture snapshot
             }
         }
 
@@ -362,9 +448,14 @@ class ProctoringModule {
         if (this.state.multiFace) {
             status = "high_risk";
             this.state.currentScore += this.config.scores.multiFace;
-            this.sendEvent("multi_face", "critical", {
-                face_count: this.state.faceCount,
-            });
+            this.sendEvent(
+                "multi_face",
+                "critical",
+                {
+                    face_count: this.state.faceCount,
+                },
+                true,
+            ); // Capture snapshot
         }
 
         // Check looking away (yaw)
@@ -378,10 +469,15 @@ class ProctoringModule {
                 if (!this.state.lookAwayEventSent) {
                     this.state.lookAwayEventSent = true;
                     this.state.currentScore += this.config.scores.lookAway;
-                    this.sendEvent("look_away", "warning", {
-                        yaw: this.state.yaw,
-                        duration_ms: lookAwayDuration,
-                    });
+                    this.sendEvent(
+                        "look_away",
+                        "warning",
+                        {
+                            yaw: this.state.yaw,
+                            duration_ms: lookAwayDuration,
+                        },
+                        true,
+                    ); // Capture snapshot
                 }
             }
 
@@ -395,10 +491,15 @@ class ProctoringModule {
                 if (!this.state.lookDownEventSent) {
                     this.state.lookDownEventSent = true;
                     this.state.currentScore += this.config.scores.lookDown;
-                    this.sendEvent("look_down", "warning", {
-                        pitch: this.state.pitch,
-                        duration_ms: lookDownDuration,
-                    });
+                    this.sendEvent(
+                        "look_down",
+                        "warning",
+                        {
+                            pitch: this.state.pitch,
+                            duration_ms: lookDownDuration,
+                        },
+                        true,
+                    ); // Capture snapshot
                 }
             }
         }
@@ -418,15 +519,20 @@ class ProctoringModule {
         document.addEventListener("visibilitychange", () => {
             if (document.hidden) {
                 this.state.currentScore += this.config.scores.tabSwitch;
-                this.sendEvent("tab_switch", "warning", {
-                    hidden: true,
-                });
+                this.sendEvent(
+                    "tab_switch",
+                    "warning",
+                    {
+                        hidden: true,
+                    },
+                    true,
+                ); // Capture snapshot before tab switch
             }
         });
 
         // Window blur (lost focus)
         window.addEventListener("blur", () => {
-            this.sendEvent("window_blur", "warning");
+            this.sendEvent("window_blur", "warning", null, true);
         });
 
         // Connection status
@@ -460,10 +566,9 @@ class ProctoringModule {
         };
 
         if (!this.state.connectionOnline) {
-            // Queue for later
             this.offlineLogQueue.push(log);
             if (this.offlineLogQueue.length > 60) {
-                this.offlineLogQueue.shift(); // Keep last 60 seconds
+                this.offlineLogQueue.shift();
             }
             return;
         }
@@ -490,8 +595,17 @@ class ProctoringModule {
 
     /**
      * Send event to server.
+     * @param {string} eventType - Type of event
+     * @param {string} severity - Severity level
+     * @param {object|null} metadata - Additional metadata
+     * @param {boolean} withSnapshot - Whether to capture and send snapshot
      */
-    async sendEvent(eventType, severity, metadata = null) {
+    async sendEvent(
+        eventType,
+        severity,
+        metadata = null,
+        withSnapshot = false,
+    ) {
         const event = {
             client_timestamp: new Date().toISOString(),
             event_type: eventType,
@@ -499,6 +613,14 @@ class ProctoringModule {
             duration_ms: metadata?.duration_ms || null,
             metadata: metadata,
         };
+
+        // Capture snapshot for violation events
+        if (withSnapshot && this.config.captureSnapshot) {
+            const snapshot = this.captureSnapshot();
+            if (snapshot) {
+                event.snapshot = snapshot;
+            }
+        }
 
         if (!this.state.connectionOnline && eventType !== "connection_lost") {
             this.offlineEventQueue.push(event);
@@ -573,9 +695,17 @@ class ProctoringModule {
             }
         }
 
-        // Send events
+        // Send events (without snapshots for offline queue to save bandwidth)
         if (this.offlineEventQueue.length > 0) {
             try {
+                // Remove snapshots from offline queue to reduce payload
+                const eventsWithoutSnapshots = this.offlineEventQueue.map(
+                    (e) => {
+                        const { snapshot, ...rest } = e;
+                        return rest;
+                    },
+                );
+
                 await fetch(this.config.routes.proctoringEventBatch, {
                     method: "POST",
                     headers: {
@@ -583,7 +713,7 @@ class ProctoringModule {
                         "X-CSRF-TOKEN": this.config.csrfToken,
                         Accept: "application/json",
                     },
-                    body: JSON.stringify({ events: this.offlineEventQueue }),
+                    body: JSON.stringify({ events: eventsWithoutSnapshots }),
                 });
                 this.offlineEventQueue = [];
             } catch (error) {

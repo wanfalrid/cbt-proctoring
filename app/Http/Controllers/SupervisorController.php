@@ -83,8 +83,8 @@ class SupervisorController extends Controller
     {
         $this->authorizeExam($exam);
 
+        // Get all sessions for this exam
         $sessions = $exam->sessions()
-            ->where('status', 'in_progress')
             ->with('user:id,name,student_id')
             ->get()
             ->map(function ($session) {
@@ -100,7 +100,7 @@ class SupervisorController extends Controller
                     'started_at' => $session->started_at->toIso8601String(),
                     'remaining_time' => $session->remaining_time,
                     'proctoring_score' => $session->proctoring_score,
-                    'status' => $latestLog ? $latestLog->status : 'unknown',
+                    'status' => $session->status,
                     'face_present' => $latestLog ? $latestLog->face_present : null,
                     'suspicious_events' => $session->suspicious_event_count,
                     'tab_switches' => $session->tab_switches,
@@ -109,8 +109,38 @@ class SupervisorController extends Controller
                 ];
             });
 
+        // Calculate stats
+        $stats = [
+            'total' => $sessions->count(),
+            'active' => $sessions->where('status', 'in_progress')->count(),
+            'completed' => $sessions->where('status', 'completed')->count(),
+            'flagged' => $sessions->where('status', 'flagged')->count(),
+        ];
+
+        // Get recent violation events (last 5 minutes) with snapshots
+        $recentEvents = ProctoringEvent::whereIn('exam_session_id', $exam->sessions()->pluck('id'))
+            ->whereIn('event_type', ['face_missing', 'multi_face', 'look_away', 'look_down', 'tab_switch', 'window_blur'])
+            ->where('created_at', '>=', now()->subMinutes(5))
+            ->orderBy('created_at', 'desc')
+            ->limit(20)
+            ->with('examSession.user:id,name')
+            ->get()
+            ->map(function ($event) {
+                return [
+                    'id' => $event->id,
+                    'event_type' => $event->event_type,
+                    'severity' => $event->severity,
+                    'metadata' => $event->metadata,
+                    'snapshot' => $event->snapshot, // Include snapshot if available
+                    'user_name' => $event->examSession->user->name ?? 'Unknown',
+                    'created_at' => $event->created_at->toIso8601String(),
+                ];
+            });
+
         return response()->json([
             'sessions' => $sessions,
+            'stats' => $stats,
+            'recent_events' => $recentEvents,
             'timestamp' => now()->toIso8601String(),
         ]);
     }

@@ -1,155 +1,196 @@
 {{-- Student: Exam Result Page --}}
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            {{ __('Exam Result') }}
-        </h2>
+        <div class="flex items-center justify-between">
+            <h2 class="font-extrabold text-2xl text-white leading-tight">
+                {{ __('Hasil Ujian') }}
+            </h2>
+            <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-900 border border-slate-800 text-slate-400">
+                Sesi ID: #{{ $session->id }}
+            </span>
+        </div>
     </x-slot>
 
     <div class="py-12">
-        <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
-            <!-- Result Card -->
-            <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg mb-6">
-                <div class="p-6">
-                    <h3 class="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-2">
+        <div class="max-w-4xl mx-auto sm:px-6 lg:px-8 space-y-6">
+            
+            <!-- Result Main Card -->
+            <div class="bg-[#0e1322]/50 border border-slate-800/80 shadow-2xl rounded-2xl overflow-hidden backdrop-blur p-6 sm:p-8">
+                
+                <div class="border-b border-slate-800/60 pb-6 mb-6">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-indigo-500/10 border border-indigo-500/20 text-indigo-400">
+                        Hasil Evaluasi Ujian
+                    </span>
+                    <h3 class="text-2xl font-extrabold text-white mt-2 leading-tight">
                         {{ $session->exam->title }}
                     </h3>
                     
-                    <p class="text-sm text-gray-500 dark:text-gray-400 mb-6">
-                        Completed on {{ $session->ended_at?->format('F d, Y \a\t H:i') ?? 'N/A' }}
+                    <p class="text-xs text-slate-400 mt-2">
+                        Selesai dikerjakan pada {{ $session->ended_at?->format('d M Y, H:i') ?? 'N/A' }} WIB
                     </p>
+                </div>
 
-                    <!-- Score Display -->
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-                        <!-- Exam Score -->
-                        <div class="text-center p-6 rounded-lg {{ $session->percentage_score >= $session->exam->passing_score ? 'bg-green-50 dark:bg-green-900/20' : 'bg-red-50 dark:bg-red-900/20' }}">
-                            <div class="text-4xl font-bold {{ $session->percentage_score >= $session->exam->passing_score ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400' }}">
+                <!-- Score Dashboard Display -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                    
+                    <!-- Exam Score Widget -->
+                    @php
+                        $isPassed = $session->percentage_score >= $session->exam->passing_score;
+                    @endphp
+                    <div class="flex flex-col justify-between p-6 rounded-2xl border transition duration-300 {{ $isPassed ? 'bg-emerald-500/5 border-emerald-500/20 text-emerald-400' : 'bg-rose-500/5 border-rose-500/20 text-rose-450' }}">
+                        <div>
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider opacity-85">Nilai Akhir</span>
+                            <div class="text-4xl font-black mt-2 leading-none">
                                 {{ number_format($session->percentage_score, 1) }}%
                             </div>
-                            <div class="text-sm text-gray-600 dark:text-gray-400 mt-2">
-                                {{ $session->score }} / {{ $session->total_points }} points
-                            </div>
-                            <div class="mt-2">
-                                @if($session->percentage_score >= $session->exam->passing_score)
-                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800 dark:bg-green-800 dark:text-green-100">
-                                        <svg class="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
-                                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
-                                        </svg>
-                                        Passed
-                                    </span>
-                                @else
-                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-red-100 text-red-800 dark:bg-red-800 dark:text-red-100">
-                                        <svg class="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
-                                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"></path>
-                                        </svg>
-                                        Not Passed
-                                    </span>
-                                @endif
+                            <div class="text-xs font-semibold opacity-70 mt-2">
+                                Skor: {{ $session->score }} / {{ $session->total_points }} poin
                             </div>
                         </div>
-
-                        <!-- Session Status -->
-                        <div class="text-center p-6 rounded-lg bg-gray-50 dark:bg-gray-700">
-                            <div class="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                                Session Status
-                            </div>
-                            <div class="mt-2">
-                                @if($session->status === 'completed')
-                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800 dark:bg-green-800 dark:text-green-100">
-                                        Completed
-                                    </span>
-                                @elseif($session->status === 'flagged')
-                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-800 dark:text-yellow-100">
-                                        Flagged for Review
-                                    </span>
-                                @else
-                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-gray-100 text-gray-800 dark:bg-gray-600 dark:text-gray-100">
-                                        {{ ucfirst($session->status) }}
-                                    </span>
-                                @endif
-                            </div>
-                        </div>
-
-                        <!-- Proctoring Score -->
-                        <div class="text-center p-6 rounded-lg {{ $session->isHighRisk() ? 'bg-red-50 dark:bg-red-900/20' : 'bg-gray-50 dark:bg-gray-700' }}">
-                            <div class="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                                Proctoring Score
-                            </div>
-                            <div class="text-3xl font-bold mt-2 {{ $session->isHighRisk() ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-gray-100' }}">
-                                {{ $session->proctoring_score }}
-                            </div>
-                            <div class="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                                Threshold: {{ $session->exam->max_proctoring_score }}
-                            </div>
+                        
+                        <div class="mt-5">
+                            @if($isPassed)
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path>
+                                    </svg>
+                                    Lulus
+                                </span>
+                            @else
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-500/10 border border-rose-500/20 text-rose-400">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path>
+                                    </svg>
+                                    Tidak Lulus
+                                </span>
+                            @endif
                         </div>
                     </div>
 
-                    <!-- Session Info -->
-                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm">
+                    <!-- Session Status Widget -->
+                    <div class="flex flex-col justify-between p-6 rounded-2xl border border-slate-800/80 bg-slate-900/40">
                         <div>
-                            <span class="text-gray-500 dark:text-gray-400">Started:</span>
-                            <span class="ml-1 text-gray-900 dark:text-gray-100">{{ $session->started_at->format('H:i:s') }}</span>
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Status Sesi</span>
+                            <h4 class="text-lg font-extrabold text-white mt-2">Status Penyerahan</h4>
+                            <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                                Lembar jawaban berhasil disimpan ke pangkalan data.
+                            </p>
                         </div>
+                        <div class="mt-5">
+                            @if($session->status === 'completed')
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
+                                    Normal Selesai
+                                </span>
+                            @elseif($session->status === 'flagged')
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/10 border border-amber-500/20 text-amber-400 animate-pulse">
+                                    Ditinjau Pengawas
+                                </span>
+                            @else
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-800 border border-slate-700 text-slate-400">
+                                    {{ ucfirst($session->status) }}
+                                </span>
+                            @endif
+                        </div>
+                    </div>
+
+                    <!-- Proctoring Integrity Score Widget -->
+                    @php
+                        $isHighRisk = $session->isHighRisk();
+                    @endphp
+                    <div class="flex flex-col justify-between p-6 rounded-2xl border transition duration-300 {{ $isHighRisk ? 'bg-rose-500/5 border-rose-500/20 text-rose-400' : 'bg-slate-900/40 border-slate-800/80' }}">
                         <div>
-                            <span class="text-gray-500 dark:text-gray-400">Ended:</span>
-                            <span class="ml-1 text-gray-900 dark:text-gray-100">{{ $session->ended_at?->format('H:i:s') ?? 'N/A' }}</span>
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Tingkat Integritas</span>
+                            <div class="flex items-baseline gap-1 mt-2">
+                                <span class="text-3xl font-black text-white">{{ $session->proctoring_score }}</span>
+                                <span class="text-xs text-slate-500">/ {{ $session->exam->max_proctoring_score }} pts</span>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                                Total akumulasi poin pelanggaran dari deteksi kamera & sistem.
+                            </p>
                         </div>
-                        <div>
-                            <span class="text-gray-500 dark:text-gray-400">Tab Switches:</span>
-                            <span class="ml-1 text-gray-900 dark:text-gray-100">{{ $session->tab_switches }}</span>
+                        <div class="mt-5">
+                            @if($isHighRisk)
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-500/10 border border-rose-500/20 text-rose-455">
+                                    Risiko Tinggi
+                                </span>
+                            @else
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/10 border border-indigo-500/20 text-indigo-400">
+                                    Sangat Aman
+                                </span>
+                            @endif
                         </div>
-                        <div>
-                            <span class="text-gray-500 dark:text-gray-400">Suspicious Events:</span>
-                            <span class="ml-1 text-gray-900 dark:text-gray-100">{{ $session->suspicious_event_count }}</span>
-                        </div>
+                    </div>
+                </div>
+
+                <!-- Stats Footer Panel -->
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 p-4.5 bg-[#090d16]/50 border border-slate-800/60 rounded-xl text-xs font-semibold">
+                    <div class="flex flex-col gap-0.5">
+                        <span class="text-[10px] uppercase text-slate-500">Mulai</span>
+                        <span class="text-slate-200">{{ $session->started_at->format('H:i:s') }} WIB</span>
+                    </div>
+                    <div class="flex flex-col gap-0.5">
+                        <span class="text-[10px] uppercase text-slate-500">Selesai</span>
+                        <span class="text-slate-200">{{ $session->ended_at?->format('H:i:s') ?? 'N/A' }} WIB</span>
+                    </div>
+                    <div class="flex flex-col gap-0.5">
+                        <span class="text-[10px] uppercase text-slate-500">Perpindahan Tab</span>
+                        <span class="text-slate-200">{{ $session->tab_switches }} Kali</span>
+                    </div>
+                    <div class="flex flex-col gap-0.5">
+                        <span class="text-[10px] uppercase text-slate-500">Event Mencurigakan</span>
+                        <span class="text-rose-400">{{ $session->suspicious_event_count }} Terdeteksi</span>
                     </div>
                 </div>
             </div>
 
-            <!-- Proctoring Events Summary -->
+            <!-- Proctoring Events Timeline Card -->
             @if($session->proctoringEvents->count() > 0)
-                <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg mb-6">
-                    <div class="p-6">
-                        <h4 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
-                            Proctoring Events
-                        </h4>
-                        <div class="space-y-2 max-h-64 overflow-y-auto">
-                            @foreach($session->proctoringEvents as $event)
-                                <div class="flex items-center justify-between p-3 rounded-lg {{ $event->severity === 'critical' ? 'bg-red-50 dark:bg-red-900/20' : ($event->severity === 'warning' ? 'bg-yellow-50 dark:bg-yellow-900/20' : 'bg-gray-50 dark:bg-gray-700') }}">
-                                    <div class="flex items-center">
-                                        @if($event->severity === 'critical')
-                                            <svg class="w-5 h-5 text-red-500 mr-3" fill="currentColor" viewBox="0 0 20 20">
-                                                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
+                <div class="bg-[#0e1322]/50 border border-slate-800/80 shadow-2xl rounded-2xl p-6 backdrop-blur space-y-4">
+                    <h4 class="text-sm font-extrabold text-white uppercase tracking-wider">
+                        Log Aktivitas Deteksi AI
+                    </h4>
+                    <div class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                        @foreach($session->proctoringEvents as $event)
+                            <div class="flex items-center justify-between p-3.5 rounded-xl border border-slate-850/60 {{ $event->severity === 'critical' ? 'bg-rose-500/5 border-rose-500/10 text-rose-350' : ($event->severity === 'warning' ? 'bg-amber-500/5 border-amber-500/10 text-amber-350' : 'bg-slate-900/20 border-slate-800/60') }}">
+                                <div class="flex items-center gap-3">
+                                    @if($event->severity === 'critical')
+                                        <div class="w-7 h-7 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-450 flex items-center justify-center shrink-0">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                                             </svg>
-                                        @elseif($event->severity === 'warning')
-                                            <svg class="w-5 h-5 text-yellow-500 mr-3" fill="currentColor" viewBox="0 0 20 20">
-                                                <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
+                                        </div>
+                                    @elseif($event->severity === 'warning')
+                                        <div class="w-7 h-7 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-450 flex items-center justify-center shrink-0">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                                             </svg>
-                                        @else
-                                            <svg class="w-5 h-5 text-gray-400 mr-3" fill="currentColor" viewBox="0 0 20 20">
-                                                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"></path>
+                                        </div>
+                                    @else
+                                        <div class="w-7 h-7 rounded-lg bg-slate-800 border border-slate-750 text-slate-400 flex items-center justify-center shrink-0">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                             </svg>
-                                        @endif
-                                        <span class="text-gray-900 dark:text-gray-100">{{ $event->description }}</span>
-                                    </div>
-                                    <div class="flex items-center space-x-4 text-sm">
-                                        @if($event->score_delta > 0)
-                                            <span class="text-red-600 dark:text-red-400">+{{ $event->score_delta }}</span>
-                                        @endif
-                                        <span class="text-gray-500 dark:text-gray-400">{{ $event->client_timestamp->format('H:i:s') }}</span>
-                                    </div>
+                                        </div>
+                                    @endif
+                                    <span class="text-xs font-semibold text-slate-200">{{ $event->description }}</span>
                                 </div>
-                            @endforeach
-                        </div>
+                                <div class="flex items-center gap-4 text-xs font-bold">
+                                    @if($event->score_delta > 0)
+                                        <span class="text-rose-450 bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/15">+{{ $event->score_delta }} Poin</span>
+                                    @endif
+                                    <span class="text-slate-500 font-mono">{{ $event->client_timestamp->format('H:i:s') }}</span>
+                                </div>
+                            </div>
+                        @endforeach
                     </div>
                 </div>
             @endif
 
-            <!-- Back Button -->
-            <div class="text-center">
+            <!-- Back navigation button -->
+            <div class="text-center pt-4">
                 <a href="{{ route('student.exams.available') }}" 
-                   class="inline-flex items-center px-6 py-3 bg-gray-600 hover:bg-gray-700 text-white rounded-lg transition">
-                    ← Back to Available Exams
+                   class="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl border border-slate-850 hover:border-slate-800 bg-slate-900/60 text-slate-400 hover:text-white font-semibold text-xs uppercase tracking-wider transition">
+                    <span>← Kembali Ke Daftar Ujian</span>
                 </a>
             </div>
         </div>
