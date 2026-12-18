@@ -165,14 +165,14 @@
 
             // Update navigation buttons
             document.querySelectorAll(".question-nav-btn").forEach((btn) => {
-                btn.classList.remove("ring-2", "ring-blue-500");
+                btn.classList.remove("is-current");
             });
 
             const navBtn = document.querySelector(
                 `.question-nav-btn[data-question="${index}"]`,
             );
             if (navBtn) {
-                navBtn.classList.add("ring-2", "ring-blue-500");
+                navBtn.classList.add("is-current");
             }
         }
     };
@@ -220,23 +220,7 @@
             `.question-nav-btn[data-id="${questionId}"]`,
         );
         if (btn) {
-            if (answered) {
-                btn.classList.add("answered", "bg-green-500", "text-white");
-                btn.classList.remove(
-                    "bg-gray-200",
-                    "dark:bg-gray-700",
-                    "text-gray-700",
-                    "dark:text-gray-300",
-                );
-            } else {
-                btn.classList.remove("answered", "bg-green-500", "text-white");
-                btn.classList.add(
-                    "bg-gray-200",
-                    "dark:bg-gray-700",
-                    "text-gray-700",
-                    "dark:text-gray-300",
-                );
-            }
+            btn.classList.toggle("answered", Boolean(answered));
         }
     }
 
@@ -293,7 +277,7 @@
         );
         if (submitBtn) {
             submitBtn.disabled = true;
-            submitBtn.textContent = "Submitting...";
+            submitBtn.textContent = "Mengirim...";
         }
 
         // Stop proctoring
@@ -344,16 +328,16 @@
         } catch (error) {
             console.error("[Exam] Submit failed:", error);
             alert(
-                "Failed to submit exam: " +
+                "Jawaban gagal dikirim (" +
                     error.message +
-                    ". Please try again.",
+                    "). Periksa koneksi internet, lalu coba lagi.",
             );
             isSubmitting = false;
 
             // Re-enable submit button
             if (submitBtn) {
                 submitBtn.disabled = false;
-                submitBtn.textContent = "Submit";
+                submitBtn.textContent = "Kirim jawaban";
             }
         }
     };
@@ -362,7 +346,7 @@
      * Auto-submit when time expires.
      */
     async function autoSubmit() {
-        alert("Time has expired! Your exam will be submitted automatically.");
+        alert("Waktu habis. Jawaban Anda akan dikirim otomatis.");
         await window.confirmSubmit();
     }
 
@@ -373,7 +357,7 @@
         if (!isSubmitting) {
             e.preventDefault();
             e.returnValue =
-                "Your exam is in progress. Are you sure you want to leave?";
+                "Ujian sedang berlangsung. Yakin ingin meninggalkan halaman?";
             return e.returnValue;
         }
     }
@@ -393,7 +377,7 @@
         }
 
         if (text) {
-            text.textContent = online ? "Online" : "Offline";
+            text.textContent = online ? "Tersambung" : "Terputus, jawaban disimpan sementara";
         }
     }
 

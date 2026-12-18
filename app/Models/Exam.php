@@ -17,6 +17,7 @@ class Exam extends Model
 
     protected $fillable = [
         'created_by',
+        'course_id',
         'title',
         'description',
         'duration_minutes',
@@ -51,6 +52,43 @@ class Exam extends Model
     /**
      * Get questions for this exam.
      */
+    public function course(): BelongsTo
+    {
+        return $this->belongsTo(Course::class);
+    }
+
+    /**
+     * Ujian yang boleh dilihat mahasiswa: ujian umum (tanpa mata kuliah)
+     * atau ujian dari mata kuliah yang diikutinya.
+     */
+    public function scopeVisibleTo($query, User $user)
+    {
+        return $query->where(function ($q) use ($user) {
+            $q->whereNull('course_id')
+                ->orWhereIn('course_id', $user->enrolledCourses()->pluck('courses.id'));
+        });
+    }
+
+    /**
+     * Status ketersediaan untuk label tampilan.
+     * upcoming | open | closed | draft
+     */
+    public function getAvailabilityAttribute(): string
+    {
+        if (! $this->is_active) {
+            return 'draft';
+        }
+        $now = now();
+        if ($now->lt($this->available_from)) {
+            return 'upcoming';
+        }
+        if ($now->gt($this->available_until)) {
+            return 'closed';
+        }
+
+        return 'open';
+    }
+
     public function questions(): HasMany
     {
         return $this->hasMany(Question::class)->orderBy('order');
@@ -70,8 +108,9 @@ class Exam extends Model
     public function isAvailable(): bool
     {
         $now = now();
-        return $this->is_active 
-            && $now->gte($this->available_from) 
+
+        return $this->is_active
+            && $now->gte($this->available_from)
             && $now->lte($this->available_until);
     }
 

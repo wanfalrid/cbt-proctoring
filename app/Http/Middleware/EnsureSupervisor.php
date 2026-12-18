@@ -13,12 +13,12 @@ class EnsureSupervisor
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (!$request->user() || !$request->user()->isSupervisor()) {
+        if (! $request->user() || ! $request->user()->isSupervisor()) {
             if ($request->expectsJson()) {
-                return response()->json(['error' => 'Unauthorized. Supervisor access required.'], 403);
+                return response()->json(['error' => 'Halaman ini khusus dosen.'], 403);
             }
-            
-            abort(403, 'Unauthorized. Supervisor access required.');
+
+            abort(403, 'Halaman ini khusus dosen.');
         }
 
         return $next($request);

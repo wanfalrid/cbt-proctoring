@@ -89,11 +89,12 @@ class ExamSession extends Model
      */
     public function hasExpired(): bool
     {
-        if (!$this->started_at || !$this->exam) {
+        if (! $this->started_at || ! $this->exam) {
             return false;
         }
-        
+
         $endTime = $this->started_at->addMinutes($this->exam->duration_minutes);
+
         return now()->gte($endTime);
     }
 
@@ -102,13 +103,13 @@ class ExamSession extends Model
      */
     public function getRemainingTimeAttribute(): int
     {
-        if (!$this->started_at || !$this->exam) {
+        if (! $this->started_at || ! $this->exam) {
             return 0;
         }
-        
+
         $endTime = $this->started_at->addMinutes($this->exam->duration_minutes);
         $remaining = now()->diffInSeconds($endTime, false);
-        
+
         return max(0, $remaining);
     }
 
@@ -117,24 +118,25 @@ class ExamSession extends Model
      */
     public function calculateScore(): void
     {
-        if (!$this->answers || !$this->exam) {
+        if (! $this->answers || ! $this->exam) {
             $this->score = 0;
             $this->total_points = 0;
+
             return;
         }
 
         $score = 0;
         $totalPoints = 0;
-        
+
         foreach ($this->exam->questions as $question) {
             $totalPoints += $question->points;
             $answer = $this->answers[$question->id] ?? null;
-            
-            if ($answer !== null && $question->isCorrect((int)$answer)) {
+
+            if ($answer !== null && $question->isCorrect((int) $answer)) {
                 $score += $question->points;
             }
         }
-        
+
         $this->score = $score;
         $this->total_points = $totalPoints;
     }
@@ -144,16 +146,32 @@ class ExamSession extends Model
      */
     public function getPercentageScoreAttribute(): float
     {
-        if (!$this->total_points || $this->total_points === 0) {
+        if (! $this->total_points || $this->total_points === 0) {
             return 0;
         }
-        
+
         return round(($this->score / $this->total_points) * 100, 2);
     }
 
     /**
      * Check if proctoring score indicates high risk.
      */
+    public function isPassed(): bool
+    {
+        return $this->percentage_score >= ($this->exam->passing_score ?? 0);
+    }
+
+    public function getStatusLabelAttribute(): string
+    {
+        return match ($this->status) {
+            'in_progress' => 'Berlangsung',
+            'completed' => 'Selesai',
+            'flagged' => 'Perlu ditinjau',
+            'abandoned' => 'Ditinggalkan',
+            default => ucfirst((string) $this->status),
+        };
+    }
+
     public function isHighRisk(): bool
     {
         return $this->proctoring_score >= ($this->exam->max_proctoring_score ?? 50);
@@ -165,6 +183,7 @@ class ExamSession extends Model
     public function getLatestStatusAttribute(): string
     {
         $latestLog = $this->proctoringLogs()->latest()->first();
+
         return $latestLog ? $latestLog->status : 'unknown';
     }
 

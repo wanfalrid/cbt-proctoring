@@ -1,25 +1,16 @@
-<x-guest-layout>
-    <div class="mb-4 text-sm text-gray-600 dark:text-gray-400">
-        {{ __('Forgot your password? No problem. Just let us know your email address and we will email you a password reset link that will allow you to choose a new one.') }}
-    </div>
+<x-guest-layout title="Lupa kata sandi">
+    <h1 class="page-title">Atur ulang kata sandi</h1>
+    <p class="mt-2 text-muted">Masukkan email akun Anda. Kami kirim tautan untuk membuat kata sandi baru.</p>
 
-    <!-- Session Status -->
-    <x-auth-session-status class="mb-4" :status="session('status')" />
+    <x-auth-session-status class="mt-6" :status="session('status')" />
 
-    <form method="POST" action="{{ route('password.email') }}">
+    <form method="POST" action="{{ route('password.email') }}" class="mt-8 space-y-5">
         @csrf
-
-        <!-- Email Address -->
-        <div>
-            <x-input-label for="email" :value="__('Email')" />
-            <x-text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" required autofocus />
-            <x-input-error :messages="$errors->get('email')" class="mt-2" />
-        </div>
-
-        <div class="flex items-center justify-end mt-4">
-            <x-primary-button>
-                {{ __('Email Password Reset Link') }}
-            </x-primary-button>
-        </div>
+        <x-field label="Email" name="email">
+            <x-text-input id="email" type="email" name="email" :value="old('email')" required autofocus />
+        </x-field>
+        <button type="submit" class="btn btn-primary w-full py-2.5">Kirim tautan</button>
     </form>
+
+    <p class="mt-8 text-sm text-muted"><a href="{{ route('login') }}" class="link">Kembali ke halaman masuk</a></p>
 </x-guest-layout>

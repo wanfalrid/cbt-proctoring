@@ -1,278 +1,151 @@
-{{-- Supervisor: Session Detail View --}}
-<x-app-layout>
-    <x-slot name="header">
-        <div class="flex items-center justify-between">
-            <h2 class="font-extrabold text-2xl text-white leading-tight">
-                Detail Sesi: {{ $session->user->name }}
-            </h2>
-            <div class="flex items-center gap-4">
-                <a href="{{ route('supervisor.monitor.session.export', $session) }}" 
-                   class="inline-flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-indigo-650 to-violet-650 hover:from-indigo-600 hover:to-violet-600 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition shadow-lg shadow-indigo-600/10">
-                    <span>Ekspor CSV</span>
-                </a>
-                <a href="{{ route('supervisor.monitor.exam', $session->exam) }}" 
-                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-800 hover:border-slate-700 bg-slate-900/60 text-xs font-semibold text-slate-455 hover:text-white transition">
-                    <span>← Kembali ke Monitor</span>
-                </a>
+@php
+    $limit = $session->exam->max_proctoring_score;
+    $eventLabels = [
+        'face_missing' => 'Wajah tidak terlihat', 'multi_face' => 'Lebih dari satu wajah', 'look_away' => 'Menoleh',
+        'look_down' => 'Menunduk', 'tab_switch' => 'Pindah tab', 'window_blur' => 'Keluar jendela',
+        'session_start' => 'Pengawasan dimulai', 'session_end' => 'Pengawasan berakhir', 'camera_error' => 'Kamera bermasalah',
+        'connection_lost' => 'Koneksi terputus', 'connection_restored' => 'Koneksi pulih',
+    ];
+    // Grafik yaw/pitch
+    $W = 900; $H = 220; $range = 60;
+    $n = max(1, $series->count() - 1);
+    $y = fn ($deg) => round($H / 2 - max(-$range, min($range, (float) $deg)) / $range * ($H / 2 - 8), 1);
+    $line = fn ($key) => $series->map(fn ($p, $i) => round($i / $n * $W, 1).','.$y($p->$key ?? 0))->implode(' ');
+@endphp
+<x-app-layout :title="'Sesi '.$session->user->name">
+    <x-page-header :title="$session->user->name" :back="route('supervisor.monitor.exam', $session->exam)" back-label="Pemantauan ujian">
+        <x-slot:eyebrow>{{ $session->exam->title }}@if($session->user->student_id), NIM {{ $session->user->student_id }}@endif</x-slot:eyebrow>
+        <a href="{{ route('supervisor.monitor.session.export', $session) }}" class="btn btn-secondary"><x-icon name="download" :size="16" /> Unduh log CSV</a>
+    </x-page-header>
+
+    <div class="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <div class="card px-5 py-4">
+            <div class="text-sm text-muted">Status</div>
+            <div class="mt-2"><x-session-status :status="$session->status" /></div>
+        </div>
+        <x-stat label="Skor pelanggaran" :value="$session->proctoring_score.' / '.$limit" :tone="$session->proctoring_score >= $limit ? 'danger' : ($session->proctoring_score >= $limit / 2 ? 'warning' : 'default')" />
+        <x-stat label="Nilai ujian" :value="$session->status === 'in_progress' ? '-' : rtrim(rtrim(number_format($session->percentage_score, 1, ',', ''), '0'), ',')" :hint="$session->status === 'in_progress' ? 'Belum dikumpulkan' : $session->score.' dari '.$session->total_points.' poin'" />
+        <x-stat label="Wajah terlihat" :value="str_replace('.', ',', $stats['face_present_rate']).'%'" :hint="number_format($stats['total_logs']).' catatan log'" />
+        <x-stat label="Pelanggaran" :value="$stats['violation_events']" :hint="$session->tab_switches.' kali pindah tab'" />
+    </div>
+
+    <section class="card mt-8">
+        <div class="card-header">
+            <div>
+                <h2 class="section-title">Arah kepala selama ujian</h2>
+                <p class="text-[13px] text-muted">Area berwarna adalah batas normal: yaw ±25°, pitch ±20°. Garis yang keluar dari area itu terlalu lama akan tercatat sebagai pelanggaran.</p>
+            </div>
+            <div class="hidden shrink-0 items-center gap-4 text-[13px] sm:flex">
+                <span class="flex items-center gap-1.5"><span class="h-0.5 w-4 bg-accent"></span> Yaw</span>
+                <span class="flex items-center gap-1.5"><span class="h-0.5 w-4 bg-[#d48806]"></span> Pitch</span>
             </div>
         </div>
-    </x-slot>
-
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-8">
-            
-            <!-- Session Overview Cards Grid -->
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <!-- Student Info Card -->
-                <div class="bg-[#0e1322]/50 border border-slate-800/80 shadow-xl rounded-2xl p-6 backdrop-blur flex flex-col justify-between">
-                    <div>
-                        <h3 class="text-base font-extrabold text-white border-b border-slate-800/60 pb-3.5 mb-4">Informasi Peserta</h3>
-                        <dl class="space-y-3.5 text-xs font-semibold text-slate-300">
-                            <div class="flex justify-between">
-                                <dt class="text-slate-500">Nama</dt>
-                                <dd class="text-white font-extrabold">{{ $session->user->name }}</dd>
-                            </div>
-                            <div class="flex justify-between">
-                                <dt class="text-slate-500">NIM / ID</dt>
-                                <dd class="text-slate-200 font-mono">{{ $session->user->student_id ?? 'N/A' }}</dd>
-                            </div>
-                            <div class="flex justify-between">
-                                <dt class="text-slate-500">Email</dt>
-                                <dd class="text-slate-200">{{ $session->user->email }}</dd>
-                            </div>
-                            <div class="flex justify-between">
-                                <dt class="text-slate-500">Alamat IP</dt>
-                                <dd class="text-slate-300 font-mono text-[11px]">{{ $session->ip_address ?? 'N/A' }}</dd>
-                            </div>
-                        </dl>
-                    </div>
-                </div>
-
-                <!-- Session Info Card -->
-                <div class="bg-[#0e1322]/50 border border-slate-800/80 shadow-xl rounded-2xl p-6 backdrop-blur flex flex-col justify-between">
-                    <div>
-                        <h3 class="text-base font-extrabold text-white border-b border-slate-800/60 pb-3.5 mb-4">Informasi Sesi</h3>
-                        <dl class="space-y-3.5 text-xs font-semibold text-slate-300">
-                            <div class="flex justify-between items-center">
-                                <dt class="text-slate-500">Status</dt>
-                                <dd>
-                                    @if($session->status === 'in_progress')
-                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/10 border border-emerald-500/20 text-emerald-450 animate-pulse">
-                                            Aktif
-                                        </span>
-                                    @elseif($session->status === 'completed')
-                                        <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-slate-800 border border-slate-700 text-slate-400">
-                                            Selesai
-                                        </span>
-                                    @elseif($session->status === 'flagged')
-                                        <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-rose-500/10 border border-rose-500/20 text-rose-455">
-                                            Ditinjau
-                                        </span>
-                                    @endif
-                                </dd>
-                            </div>
-                            <div class="flex justify-between">
-                                <dt class="text-slate-500">Waktu Mulai</dt>
-                                <dd class="text-slate-200 font-mono">{{ $session->started_at->format('d M Y, H:i:s') }}</dd>
-                            </div>
-                            <div class="flex justify-between">
-                                <dt class="text-slate-500">Waktu Selesai</dt>
-                                <dd class="text-slate-200 font-mono">{{ $session->ended_at?->format('d M Y, H:i:s') ?? 'Sedang Berjalan' }}</dd>
-                            </div>
-                            <div class="flex justify-between">
-                                <dt class="text-slate-500">Nilai Ujian</dt>
-                                <dd class="text-slate-200 font-mono">
-                                    @if($session->score !== null)
-                                        <span class="text-white font-extrabold">{{ $session->score }}</span>/{{ $session->total_points }} ({{ number_format($session->percentage_score, 1) }}%)
-                                    @else
-                                        <span class="text-slate-500">Belum Dinilai</span>
-                                    @endif
-                                </dd>
-                            </div>
-                        </dl>
-                    </div>
-                </div>
-
-                <!-- Proctoring Summary Card -->
-                <div class="bg-[#0e1322]/50 border border-slate-800/80 shadow-xl rounded-2xl p-6 backdrop-blur flex flex-col justify-between">
-                    <div>
-                        <h3 class="text-base font-extrabold text-white border-b border-slate-800/60 pb-3.5 mb-4">Ringkasan Pengawasan</h3>
-                        <dl class="space-y-3.5 text-xs font-semibold text-slate-300">
-                            <div class="flex justify-between items-center">
-                                <dt class="text-slate-500">Skor Pelanggaran</dt>
-                                <dd>
-                                    @php
-                                        $score = $session->proctoring_score;
-                                        $scoreColor = $score > 30 ? 'text-rose-455 bg-rose-500/10 border-rose-500/20' : ($score > 15 ? 'text-amber-450 bg-amber-500/10 border-amber-500/20' : 'text-emerald-450 bg-emerald-500/10 border-emerald-500/20');
-                                    @endphp
-                                    <span class="inline-flex items-center font-mono font-black text-sm px-2.5 py-0.5 border rounded {{ $scoreColor }}">
-                                        {{ $score }}
-                                    </span>
-                                </dd>
-                            </div>
-                            <div class="flex justify-between">
-                                <dt class="text-slate-500">Perpindahan Tab</dt>
-                                <dd class="text-slate-200 font-mono">{{ $session->tab_switches }} kali</dd>
-                            </div>
-                            <div class="flex justify-between">
-                                <dt class="text-slate-500">Rasio Kehadiran Wajah</dt>
-                                <dd class="text-slate-200 font-mono">{{ $stats['face_present_rate'] }}%</dd>
-                            </div>
-                            <div class="flex justify-between">
-                                <dt class="text-slate-500">Total Aktivitas Log</dt>
-                                <dd class="text-slate-200 font-mono">{{ $stats['total_events'] }}</dd>
-                            </div>
-                            <div class="flex justify-between">
-                                <dt class="text-slate-500">Aktivitas Pelanggaran</dt>
-                                <dd class="text-rose-455 font-mono font-extrabold">{{ $stats['violation_events'] }}</dd>
-                            </div>
-                        </dl>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Events by Type -->
-            @if(!empty($stats['events_by_type']))
-                <div class="bg-[#0e1322]/50 border border-slate-800/80 shadow-xl rounded-2xl p-6 backdrop-blur">
-                    <h3 class="text-base font-extrabold text-white border-b border-slate-800/60 pb-4 mb-4">Pelanggaran Berdasarkan Kategori</h3>
-                    <div class="flex flex-wrap gap-4">
-                        @foreach($stats['events_by_type'] as $type => $count)
-                            @php
-                                $typeLabels = [
-                                    'face_missing' => 'Wajah Hilang',
-                                    'multi_face' => 'Wajah Ganda',
-                                    'look_away' => 'Menoleh Sekitar',
-                                    'look_down' => 'Menunduk',
-                                    'tab_switch' => 'Pindah Tab',
-                                    'window_blur' => 'Keluar Jendela',
-                                ];
-                                $label = $typeLabels[$type] ?? str_replace('_', ' ', ucfirst($type));
-                                
-                                $badgeColor = $type === 'multi_face' || $type === 'tab_switch' 
-                                    ? 'bg-rose-500/10 border-rose-500/20 text-rose-455' 
-                                    : 'bg-amber-500/10 border-amber-500/20 text-amber-450';
-                            @endphp
-                            <div class="px-4 py-2.5 rounded-xl bg-[#090d16]/40 border border-slate-850/80 flex items-center justify-between text-xs font-semibold">
-                                <span class="text-slate-400 mr-3">{{ $label }}</span>
-                                <span class="px-2 py-0.5 rounded-lg border font-mono font-black text-xs {{ $badgeColor }}">
-                                    {{ $count }}
-                                </span>
-                            </div>
+        <div class="card-body">
+            @if ($series->count() < 2)
+                <p class="py-8 text-center text-sm text-muted">Belum cukup data log untuk menggambar grafik.</p>
+            @else
+                <div class="flex gap-3">
+                    <div class="flex flex-col justify-between py-1 text-right text-[12px] tabular-nums text-faint"><span>+60°</span><span>0°</span><span>−60°</span></div>
+                    <svg viewBox="0 0 {{ $W }} {{ $H }}" preserveAspectRatio="none" class="h-56 w-full" role="img" aria-label="Grafik yaw dan pitch terhadap waktu">
+                        <rect x="0" y="{{ $y(25) }}" width="{{ $W }}" height="{{ $y(-25) - $y(25) }}" fill="#EAF0F8" />
+                        <rect x="0" y="{{ $y(20) }}" width="{{ $W }}" height="{{ $y(-20) - $y(20) }}" fill="#1F4E8C" opacity=".05" />
+                        <line x1="0" x2="{{ $W }}" y1="{{ $H / 2 }}" y2="{{ $H / 2 }}" stroke="#CDD2DA" stroke-dasharray="4 4" vector-effect="non-scaling-stroke" />
+                        @foreach ($series as $i => $p)
+                            @if (! $p->face_present)
+                                <rect x="{{ round($i / $n * $W, 1) }}" y="0" width="{{ max(1, round($W / $n, 1)) }}" height="{{ $H }}" fill="#B42318" opacity=".08" />
+                            @endif
                         @endforeach
-                    </div>
+                        <polyline points="{{ $line('pitch') }}" fill="none" stroke="#d48806" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" />
+                        <polyline points="{{ $line('yaw') }}" fill="none" stroke="#1F4E8C" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round" />
+                    </svg>
+                </div>
+                <div class="mt-2 flex justify-between pl-12 text-[12px] tabular-nums text-faint">
+                    <span>{{ $series->first()->client_timestamp->format('H:i:s') }}</span>
+                    <span>Blok merah muda: wajah tidak terdeteksi</span>
+                    <span>{{ $series->last()->client_timestamp->format('H:i:s') }}</span>
                 </div>
             @endif
+        </div>
+    </section>
 
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                <!-- Proctoring Events Log -->
-                <div class="bg-[#0e1322]/50 border border-slate-800/80 shadow-2xl rounded-2xl p-6 backdrop-blur flex flex-col justify-between">
-                    <div>
-                        <h3 class="text-base font-extrabold text-white border-b border-slate-800/60 pb-4 mb-4">Log Pelanggaran</h3>
-                        @if($events->isEmpty())
-                            <div class="flex flex-col items-center justify-center py-16 text-slate-500 gap-3">
-                                <svg class="w-8 h-8 text-slate-650" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
-                                </svg>
-                                <span class="text-xs font-semibold">Tidak ada log pelanggaran tercatat</span>
-                            </div>
-                        @else
-                            <div class="space-y-3.5 max-h-[420px] overflow-y-auto pr-1">
-                                @foreach($events as $event)
-                                    @php
-                                        $severityBg = $event->severity === 'critical' 
-                                            ? 'bg-rose-500/5 border-rose-500/10 text-rose-200' 
-                                            : ($event->severity === 'warning' 
-                                                ? 'bg-amber-500/5 border-amber-500/10 text-amber-200' 
-                                                : 'bg-slate-900/40 border border-slate-850/50 text-slate-350');
-                                        
-                                        $severityDot = $event->severity === 'critical' 
-                                            ? 'bg-rose-500 shadow shadow-rose-500/50' 
-                                            : ($event->severity === 'warning' 
-                                                ? 'bg-amber-500 shadow shadow-amber-500/50' 
-                                                : 'bg-slate-500');
-                                    @endphp
-                                    <div class="flex items-center justify-between p-3 rounded-xl border {{ $severityBg }}">
-                                        <div class="flex items-center space-x-3">
-                                            <span class="w-2 h-2 rounded-full shrink-0 {{ $severityDot }}"></span>
-                                            <span class="text-xs font-semibold leading-normal">{{ $event->description }}</span>
-                                        </div>
-                                        <div class="flex items-center space-x-3 text-[10px] shrink-0 font-mono">
-                                            @if($event->score_delta > 0)
-                                                <span class="text-rose-455 font-extrabold border border-rose-500/20 bg-rose-500/5 px-1.5 py-0.5 rounded">+{{ $event->score_delta }}</span>
-                                            @endif
-                                            <span class="text-slate-500">{{ $event->client_timestamp->format('H:i:s') }}</span>
-                                        </div>
-                                    </div>
-                                @endforeach
-                            </div>
-                        @endif
-                    </div>
-                </div>
+    <div class="mt-8 grid gap-6 xl:grid-cols-[22rem_minmax(0,1fr)]">
+        <div class="space-y-6">
+            <section class="card">
+                <div class="card-header"><h2 class="section-title">Rincian sesi</h2></div>
+                <dl class="divide-y divide-line text-sm">
+                    <div class="flex justify-between gap-4 px-5 py-2.5"><dt class="text-muted">Mulai</dt><dd class="tabular-nums">{{ $session->started_at->translatedFormat('d M Y, H:i:s') }}</dd></div>
+                    <div class="flex justify-between gap-4 px-5 py-2.5"><dt class="text-muted">Selesai</dt><dd class="tabular-nums">{{ $session->ended_at?->translatedFormat('H:i:s') ?? '-' }}</dd></div>
+                    <div class="flex justify-between gap-4 px-5 py-2.5"><dt class="text-muted">Soal dijawab</dt><dd class="tabular-nums">{{ count($session->answers ?? []) }} / {{ $session->exam->questions->count() }}</dd></div>
+                    <div class="flex justify-between gap-4 px-5 py-2.5"><dt class="text-muted">Rata-rata yaw</dt><dd class="tabular-nums">{{ number_format($stats['avg_yaw'] ?? 0, 1, ',', '') }}°</dd></div>
+                    <div class="flex justify-between gap-4 px-5 py-2.5"><dt class="text-muted">Rentang yaw</dt><dd class="tabular-nums">{{ number_format($stats['min_yaw'] ?? 0, 1, ',', '') }}° s.d. {{ number_format($stats['max_yaw'] ?? 0, 1, ',', '') }}°</dd></div>
+                    <div class="flex justify-between gap-4 px-5 py-2.5"><dt class="text-muted">Rentang pitch</dt><dd class="tabular-nums">{{ number_format($stats['min_pitch'] ?? 0, 1, ',', '') }}° s.d. {{ number_format($stats['max_pitch'] ?? 0, 1, ',', '') }}°</dd></div>
+                    <div class="flex justify-between gap-4 px-5 py-2.5"><dt class="text-muted">Kamera diizinkan</dt><dd>{{ $session->camera_granted ? 'Ya' : 'Tidak' }}</dd></div>
+                    <div class="flex justify-between gap-4 px-5 py-2.5"><dt class="text-muted">Alamat IP</dt><dd class="tabular-nums">{{ $session->ip_address ?? '-' }}</dd></div>
+                </dl>
+            </section>
 
-                <!-- Recent Proctoring Telemetry Logs -->
-                <div class="bg-[#0e1322]/50 border border-slate-800/80 shadow-2xl rounded-2xl p-6 backdrop-blur flex flex-col justify-between">
-                    <div>
-                        <h3 class="text-base font-extrabold text-white border-b border-slate-800/60 pb-4 mb-4">Log Telemetri Terbaru</h3>
-                        @if($logs->isEmpty())
-                            <div class="flex flex-col items-center justify-center py-16 text-slate-500 gap-3">
-                                <svg class="w-8 h-8 text-slate-650" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                                </svg>
-                                <span class="text-xs font-semibold">Tidak ada data telemetri tercatat</span>
-                            </div>
-                        @else
-                            <div class="overflow-x-auto border border-slate-850/80 rounded-xl">
-                                <table class="min-w-full text-xs font-semibold">
-                                    <thead class="bg-[#0e1322]/80 text-slate-400 font-bold uppercase text-[9px] tracking-wider border-b border-slate-850">
-                                        <tr>
-                                            <th class="text-left px-4 py-3">Waktu</th>
-                                            <th class="text-left px-4 py-3">Yaw</th>
-                                            <th class="text-left px-4 py-3">Pitch</th>
-                                            <th class="text-left px-4 py-3">Wajah</th>
-                                            <th class="text-right px-4 py-3">Status</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-slate-850/50 bg-[#090d16]/10">
-                                        @foreach($logs as $log)
-                                            <tr class="hover:bg-slate-900/60 transition duration-150">
-                                                <td class="px-4 py-3.5 font-mono text-slate-400">{{ $log->client_timestamp->format('H:i:s') }}</td>
-                                                <td class="px-4 py-3.5 font-mono text-slate-300">{{ $log->yaw ? number_format($log->yaw, 1) : '--' }}°</td>
-                                                <td class="px-4 py-3.5 font-mono text-slate-300">{{ $log->pitch ? number_format($log->pitch, 1) : '--' }}°</td>
-                                                <td class="px-4 py-3.5">
-                                                    @if($log->face_present)
-                                                        <span class="text-emerald-450 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded text-[10px] font-bold">Terdeteksi</span>
-                                                    @else
-                                                        <span class="text-rose-455 bg-rose-500/10 border border-rose-500/20 px-1.5 py-0.5 rounded text-[10px] font-bold">Hilang</span>
-                                                    @endif
-                                                    @if($log->multi_face)
-                                                        <span class="text-rose-455 font-bold ml-1">({{ $log->face_count }})</span>
-                                                    @endif
-                                                </td>
-                                                <td class="px-4 py-3.5 text-right">
-                                                    @php
-                                                        $statusClass = $log->status === 'normal' 
-                                                            ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' 
-                                                            : ($log->status === 'suspicious' 
-                                                                ? 'bg-amber-500/10 border-amber-500/20 text-amber-450' 
-                                                                : 'bg-rose-500/10 border-rose-500/20 text-rose-455');
-                                                    @endphp
-                                                    <span class="px-2 py-0.5 rounded text-[9px] uppercase tracking-wider border {{ $statusClass }}">
-                                                        {{ $log->status }}
-                                                    </span>
-                                                </td>
-                                            </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-                            
-                            <div class="mt-4">
-                                {{ $logs->links() }}
-                            </div>
-                        @endif
-                    </div>
+            @if (! empty($stats['events_by_type']))
+                <section class="card">
+                    <div class="card-header"><h2 class="section-title">Jumlah per jenis kejadian</h2></div>
+                    <ul class="divide-y divide-line text-sm">
+                        @foreach (collect($stats['events_by_type'])->sortDesc() as $type => $count)
+                            <li class="flex justify-between px-5 py-2.5"><span>{{ $eventLabels[$type] ?? $type }}</span><span class="font-semibold tabular-nums">{{ $count }}</span></li>
+                        @endforeach
+                    </ul>
+                </section>
+            @endif
+        </div>
+
+        <div class="space-y-6">
+            <section class="card">
+                <div class="card-header"><h2 class="section-title">Linimasa kejadian</h2><span class="text-sm text-muted tabular-nums">{{ $events->count() }}</span></div>
+                @if ($events->isEmpty())
+                    <x-empty-state icon="shield" title="Tidak ada kejadian" text="Selama sesi ini tidak ada pelanggaran yang tercatat." />
+                @else
+                    <ol class="max-h-[28rem] divide-y divide-line overflow-y-auto">
+                        @foreach ($events as $event)
+                            <li class="flex items-center gap-4 px-5 py-3">
+                                <span class="w-16 shrink-0 text-[13px] tabular-nums text-muted">{{ $event->client_timestamp->format('H:i:s') }}</span>
+                                <span @class(['size-2 shrink-0 rounded-full', 'bg-danger' => $event->severity === 'critical', 'bg-[#d48806]' => $event->severity === 'warning', 'bg-line-strong' => ! in_array($event->severity, ['critical', 'warning'])])></span>
+                                <span class="min-w-0 flex-1 text-sm">{{ $event->description }}@if ($event->duration_ms)<span class="text-muted">, {{ number_format($event->duration_ms / 1000, 1, ',', '') }} detik</span>@endif</span>
+                                @if ($event->score_delta > 0)<span class="text-[13px] font-semibold tabular-nums text-danger">+{{ $event->score_delta }}</span>@endif
+                            </li>
+                        @endforeach
+                    </ol>
+                @endif
+            </section>
+
+            <section class="card overflow-hidden">
+                <div class="card-header"><h2 class="section-title">Log per detik</h2><span class="text-sm text-muted">Terbaru di atas</span></div>
+                <div class="max-h-[30rem] overflow-auto">
+                    <table class="table tabular-nums">
+                        <thead class="sticky top-0"><tr><th>Waktu</th><th class="text-right">Yaw</th><th class="text-right">Pitch</th><th class="text-right">Roll</th><th>Wajah</th><th>Status</th></tr></thead>
+                        <tbody>
+                            @forelse ($logs as $log)
+                                <tr>
+                                    <td class="text-muted">{{ $log->client_timestamp->format('H:i:s') }}</td>
+                                    <td class="text-right">{{ $log->yaw !== null ? number_format($log->yaw, 1, ',', '').'°' : '-' }}</td>
+                                    <td class="text-right">{{ $log->pitch !== null ? number_format($log->pitch, 1, ',', '').'°' : '-' }}</td>
+                                    <td class="text-right">{{ $log->roll !== null ? number_format($log->roll, 1, ',', '').'°' : '-' }}</td>
+                                    <td>
+                                        @if ($log->multi_face)<span class="face-bad">{{ $log->face_count }} wajah</span>
+                                        @elseif ($log->face_present)<span class="face-ok">Terlihat</span>
+                                        @else<span class="face-bad">Tidak</span>@endif
+                                    </td>
+                                    <td>
+                                        <x-badge :tone="match($log->status) { 'normal' => 'success', 'suspicious' => 'warning', 'high_risk' => 'danger', default => 'neutral' }">
+                                            {{ ['normal' => 'Normal', 'suspicious' => 'Mencurigakan', 'high_risk' => 'Risiko tinggi'][$log->status] ?? $log->status }}
+                                        </x-badge>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="6" class="py-8 text-center text-muted">Belum ada log.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
                 </div>
-            </div>
+                <div class="border-t border-line px-5 py-3">{{ $logs->onEachSide(1)->links() }}</div>
+            </section>
         </div>
     </div>
 </x-app-layout>

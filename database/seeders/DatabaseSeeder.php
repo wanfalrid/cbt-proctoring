@@ -2,213 +2,145 @@
 
 namespace Database\Seeders;
 
+use App\Models\Course;
 use App\Models\Exam;
+use App\Models\Material;
 use App\Models\Question;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
-/**
- * Seeds the database with sample data for testing.
- */
 class DatabaseSeeder extends Seeder
 {
+    /**
+     * Data contoh LMS: 1 admin, 2 dosen, 5 mahasiswa, 3 mata kuliah,
+     * materi, dan 3 ujian. Semua akun memakai kata sandi "password".
+     */
     public function run(): void
     {
-        // Create Supervisor (use firstOrCreate to avoid duplicates)
-        $supervisor = User::firstOrCreate(
-            ['email' => 'supervisor@example.com'],
-            [
-                'name' => 'Dr. Ahmad Supervisor',
-                'password' => Hash::make('password'),
-                'role' => 'supervisor',
-                'email_verified_at' => now(),
-            ]
+        $make = fn (string $email, array $attrs) => User::updateOrCreate(
+            ['email' => $email],
+            $attrs + ['password' => Hash::make('password'), 'email_verified_at' => now()]
         );
 
-        // Create Students
-        $students = collect([
-            ['name' => 'Alice Student', 'email' => 'alice@example.com'],
-            ['name' => 'Bob Student', 'email' => 'bob@example.com'],
-            ['name' => 'Charlie Student', 'email' => 'charlie@example.com'],
-            ['name' => 'Diana Student', 'email' => 'diana@example.com'],
-            ['name' => 'Eve Student', 'email' => 'eve@example.com'],
-        ])->map(fn($data) => User::firstOrCreate(
-            ['email' => $data['email']],
-            [
-                'name' => $data['name'],
-                'password' => Hash::make('password'),
-                'role' => 'student',
-                'email_verified_at' => now(),
-            ]
-        ));
+        // Akun
+        $admin = $make('admin@example.com', ['name' => 'Admin Akademik', 'role' => 'admin']);
 
-        // Create Sample Exam: Computer Science Fundamentals
-        $exam1 = Exam::firstOrCreate(
-            ['title' => 'Computer Science Fundamentals', 'created_by' => $supervisor->id],
+        $dosen = $make('supervisor@example.com', [
+            'name' => 'Dr. Ahmad Fauzi, M.Kom.',
+            'role' => 'supervisor',
+            'student_id' => '0412038801',
+        ]);
+
+        $dosen2 = $make('dosen2@example.com', [
+            'name' => 'Rina Kartika, S.T., M.T.',
+            'role' => 'supervisor',
+            'student_id' => '0415079002',
+        ]);
+
+        $students = collect([
+            ['alice@example.com', 'Alice Pratiwi', '202304001'],
+            ['bob@example.com', 'Bob Santoso', '202304002'],
+            ['charlie@example.com', 'Charlie Wijaya', '202304003'],
+            ['diana@example.com', 'Diana Putri', '202304004'],
+            ['eve@example.com', 'Eve Rahmawati', '202304005'],
+        ])->map(fn ($s) => $make($s[0], ['name' => $s[1], 'role' => 'student', 'student_id' => $s[2]]));
+
+        // Mata kuliah
+        $algo = Course::updateOrCreate(['code' => 'TRPL-201'], [
+            'name' => 'Algoritma dan Pemrograman',
+            'semester' => 'Ganjil 2026/2027',
+            'description' => 'Konsep dasar algoritma, struktur data, dan pemrograman terstruktur.',
+            'lecturer_id' => $dosen->id,
+        ]);
+
+        $basdat = Course::updateOrCreate(['code' => 'TRPL-305'], [
+            'name' => 'Basis Data',
+            'semester' => 'Ganjil 2026/2027',
+            'description' => 'Perancangan basis data relasional, normalisasi, dan SQL.',
+            'lecturer_id' => $dosen->id,
+        ]);
+
+        $keamanan = Course::updateOrCreate(['code' => 'TRPL-407'], [
+            'name' => 'Keamanan Jaringan',
+            'semester' => 'Ganjil 2026/2027',
+            'description' => 'Prinsip keamanan informasi, kriptografi, dan pengamanan jaringan.',
+            'lecturer_id' => $dosen2->id,
+        ]);
+
+        $algo->students()->syncWithoutDetaching($students->pluck('id'));
+        $basdat->students()->syncWithoutDetaching($students->take(4)->pluck('id'));
+        $keamanan->students()->syncWithoutDetaching($students->slice(2)->pluck('id'));
+
+        // Materi
+        foreach ([
+            [$algo, 'Pertemuan 1: Pengantar Algoritma', 'Definisi algoritma, flowchart, dan pseudocode.'],
+            [$algo, 'Pertemuan 2: Struktur Kontrol', 'Percabangan dan perulangan beserta contoh kasus.'],
+            [$basdat, 'Pertemuan 1: Model Relasional', 'Entitas, atribut, relasi, dan kunci.'],
+            [$basdat, 'Pertemuan 2: Normalisasi', 'Bentuk normal 1NF sampai BCNF.'],
+            [$keamanan, 'Pertemuan 1: Prinsip CIA', 'Confidentiality, integrity, availability.'],
+        ] as [$course, $title, $desc]) {
+            Material::firstOrCreate(['course_id' => $course->id, 'title' => $title], ['description' => $desc]);
+        }
+
+        // Ujian 1
+        $exam1 = Exam::updateOrCreate(
+            ['title' => 'Kuis Dasar Ilmu Komputer', 'created_by' => $dosen->id],
             [
-                'description' => 'This exam covers basic computer science concepts including algorithms, data structures, and programming fundamentals.',
+                'course_id' => $algo->id,
+                'description' => 'Kuis konsep dasar ilmu komputer: algoritma, struktur data, dan dasar pemrograman.',
                 'duration_minutes' => 30,
                 'passing_score' => 60,
                 'is_active' => true,
-                'available_from' => now(),
+                'available_from' => now()->subHour(),
                 'available_until' => now()->addMonth(),
             ]
         );
 
-        $csQuestions = [
-            [
-                'text' => 'Which of the following is NOT a primitive data type in most programming languages?',
-                'options' => ['Integer', 'String', 'Array', 'Boolean'],
-                'correct_option' => 2,
-            ],
-            [
-                'text' => 'What is the time complexity of binary search algorithm?',
-                'options' => ['O(n)', 'O(log n)', 'O(n²)', 'O(1)'],
-                'correct_option' => 1,
-            ],
-            [
-                'text' => 'Which data structure uses FIFO (First In First Out) principle?',
-                'options' => ['Stack', 'Queue', 'Tree', 'Graph'],
-                'correct_option' => 1,
-            ],
-            [
-                'text' => 'What does CPU stand for?',
-                'options' => ['Central Processing Unit', 'Computer Personal Unit', 'Central Peripheral Unit', 'Computer Processing Unit'],
-                'correct_option' => 0,
-            ],
-            [
-                'text' => 'Which sorting algorithm has the best average-case time complexity?',
-                'options' => ['Bubble Sort', 'Selection Sort', 'Quick Sort', 'Insertion Sort'],
-                'correct_option' => 2,
-            ],
-            [
-                'text' => 'What is the purpose of a compiler?',
-                'options' => ['Execute programs directly', 'Convert source code to machine code', 'Debug programs', 'Manage memory'],
-                'correct_option' => 1,
-            ],
-            [
-                'text' => 'Which of the following is an example of a high-level programming language?',
-                'options' => ['Assembly', 'Machine Code', 'Python', 'Binary'],
-                'correct_option' => 2,
-            ],
-            [
-                'text' => 'What is recursion in programming?',
-                'options' => ['A loop that never ends', 'A function calling itself', 'A type of variable', 'A sorting method'],
-                'correct_option' => 1,
-            ],
-            [
-                'text' => 'Which protocol is used to transfer web pages over the internet?',
-                'options' => ['FTP', 'SMTP', 'HTTP', 'TCP'],
-                'correct_option' => 2,
-            ],
-            [
-                'text' => 'What is the decimal equivalent of the binary number 1010?',
-                'options' => ['8', '10', '12', '14'],
-                'correct_option' => 1,
-            ],
-        ];
+        $this->seedQuestions($exam1, [
+            ['Manakah yang BUKAN tipe data primitif pada sebagian besar bahasa pemrograman?', ['Integer', 'String', 'Array', 'Boolean'], 2],
+            ['Berapa kompleksitas waktu algoritma binary search?', ['O(n)', 'O(log n)', 'O(n²)', 'O(1)'], 1],
+            ['Struktur data yang memakai prinsip FIFO (First In First Out) adalah...', ['Stack', 'Queue', 'Tree', 'Graph'], 1],
+            ['Kepanjangan dari CPU adalah...', ['Central Processing Unit', 'Computer Personal Unit', 'Central Peripheral Unit', 'Computer Processing Unit'], 0],
+            ['Algoritma pengurutan dengan kompleksitas rata-rata terbaik adalah...', ['Bubble Sort', 'Selection Sort', 'Quick Sort', 'Insertion Sort'], 2],
+            ['Apa fungsi compiler?', ['Menjalankan program secara langsung', 'Menerjemahkan kode sumber menjadi kode mesin', 'Mencari bug program', 'Mengelola memori'], 1],
+            ['Manakah yang termasuk bahasa pemrograman tingkat tinggi?', ['Assembly', 'Kode mesin', 'Python', 'Biner'], 2],
+            ['Apa yang dimaksud rekursi dalam pemrograman?', ['Perulangan tanpa akhir', 'Fungsi yang memanggil dirinya sendiri', 'Sejenis variabel', 'Metode pengurutan'], 1],
+            ['Protokol yang dipakai untuk mengirim halaman web adalah...', ['FTP', 'SMTP', 'HTTP', 'TCP'], 2],
+            ['Nilai desimal dari bilangan biner 1010 adalah...', ['8', '10', '12', '14'], 1],
+        ]);
 
-        foreach ($csQuestions as $index => $q) {
-            Question::firstOrCreate(
-                ['exam_id' => $exam1->id, 'order' => $index + 1],
-                [
-                    'question_text' => $q['text'],
-                    'options' => $q['options'],
-                    'correct_option' => $q['correct_option'],
-                    'points' => 10,
-                ]
-            );
-        }
-
-        // Create Sample Exam: Database Management Systems
-        $exam2 = Exam::firstOrCreate(
-            ['title' => 'Database Management Systems', 'created_by' => $supervisor->id],
+        // Ujian 2
+        $exam2 = Exam::updateOrCreate(
+            ['title' => 'UTS Basis Data', 'created_by' => $dosen->id],
             [
-                'description' => 'Test your knowledge on DBMS concepts including SQL, normalization, and database design.',
+                'course_id' => $basdat->id,
+                'description' => 'Ujian tengah semester: SQL, normalisasi, dan perancangan basis data.',
                 'duration_minutes' => 25,
                 'passing_score' => 70,
                 'is_active' => true,
-                'available_from' => now(),
+                'available_from' => now()->subHour(),
                 'available_until' => now()->addMonth(),
             ]
         );
 
-        $dbQuestions = [
-            [
-                'text' => 'Which SQL command is used to retrieve data from a database?',
-                'options' => ['UPDATE', 'INSERT', 'SELECT', 'DELETE'],
-                'correct_option' => 2,
-            ],
-            [
-                'text' => 'What does ACID stand for in database transactions?',
-                'options' => [
-                    'Atomicity, Consistency, Isolation, Durability',
-                    'Addition, Consistency, Integrity, Durability',
-                    'Atomicity, Completeness, Isolation, Data',
-                    'Automation, Consistency, Isolation, Durability'
-                ],
-                'correct_option' => 0,
-            ],
-            [
-                'text' => 'Which normal form eliminates transitive dependency?',
-                'options' => ['1NF', '2NF', '3NF', 'BCNF'],
-                'correct_option' => 2,
-            ],
-            [
-                'text' => 'What type of relationship is represented when one record in table A can be associated with many records in table B?',
-                'options' => ['One-to-One', 'One-to-Many', 'Many-to-Many', 'Self-referencing'],
-                'correct_option' => 1,
-            ],
-            [
-                'text' => 'Which keyword is used to join tables in SQL?',
-                'options' => ['MERGE', 'COMBINE', 'JOIN', 'LINK'],
-                'correct_option' => 2,
-            ],
-            [
-                'text' => 'What is a primary key?',
-                'options' => [
-                    'A key used for encryption',
-                    'A unique identifier for each record',
-                    'The first column in a table',
-                    'A foreign reference to another table'
-                ],
-                'correct_option' => 1,
-            ],
-            [
-                'text' => 'Which SQL clause is used to filter groups?',
-                'options' => ['WHERE', 'HAVING', 'ORDER BY', 'GROUP BY'],
-                'correct_option' => 1,
-            ],
-            [
-                'text' => 'What is the purpose of an index in a database?',
-                'options' => [
-                    'To store backup data',
-                    'To speed up data retrieval',
-                    'To compress the database',
-                    'To encrypt sensitive data'
-                ],
-                'correct_option' => 1,
-            ],
-        ];
+        $this->seedQuestions($exam2, [
+            ['Perintah SQL untuk mengambil data dari basis data adalah...', ['UPDATE', 'INSERT', 'SELECT', 'DELETE'], 2],
+            ['Kepanjangan ACID pada transaksi basis data adalah...', ['Atomicity, Consistency, Isolation, Durability', 'Accuracy, Consistency, Integrity, Durability', 'Atomicity, Concurrency, Isolation, Dependency', 'Accuracy, Concurrency, Integrity, Dependency'], 0],
+            ['Bentuk normal yang menghilangkan ketergantungan transitif adalah...', ['1NF', '2NF', '3NF', 'BCNF'], 2],
+            ['Satu record di tabel A dapat berelasi dengan banyak record di tabel B. Ini disebut relasi...', ['One-to-One', 'One-to-Many', 'Many-to-Many', 'Self-referencing'], 1],
+            ['Kata kunci SQL untuk menggabungkan tabel adalah...', ['MERGE', 'COMBINE', 'JOIN', 'LINK'], 2],
+            ['Apa itu primary key?', ['Kunci untuk mengenkripsi data', 'Pengenal unik untuk setiap record', 'Kolom pertama sebuah tabel', 'Kata sandi basis data'], 1],
+            ['Klausa SQL untuk menyaring hasil pengelompokan adalah...', ['WHERE', 'HAVING', 'ORDER BY', 'GROUP BY'], 1],
+            ['Apa tujuan index pada basis data?', ['Menyimpan cadangan data', 'Mempercepat pencarian data', 'Mengenkripsi data', 'Membuat relasi antartabel'], 1],
+        ]);
 
-        foreach ($dbQuestions as $index => $q) {
-            Question::firstOrCreate(
-                ['exam_id' => $exam2->id, 'order' => $index + 1],
-                [
-                    'question_text' => $q['text'],
-                    'options' => $q['options'],
-                    'correct_option' => $q['correct_option'],
-                    'points' => 12.5,
-                ]
-            );
-        }
-
-        // Create an inactive exam (draft)
-        $exam3 = Exam::firstOrCreate(
-            ['title' => 'Network Security (Draft)', 'created_by' => $supervisor->id],
+        // Ujian 3 (draf)
+        Exam::updateOrCreate(
+            ['title' => 'Kuis Keamanan Jaringan (Draf)', 'created_by' => $dosen2->id],
             [
-                'description' => 'Upcoming exam on network security principles and practices.',
+                'course_id' => $keamanan->id,
+                'description' => 'Kuis prinsip dan praktik keamanan jaringan. Masih disiapkan.',
                 'duration_minutes' => 45,
                 'passing_score' => 65,
                 'is_active' => false,
@@ -217,21 +149,21 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        $this->command->info('Database seeded successfully!');
-        $this->command->info('');
-        $this->command->info('=== Login Credentials ===');
-        $this->command->info('');
-        $this->command->info('Supervisor:');
-        $this->command->info('  Email: supervisor@example.com');
-        $this->command->info('  Password: password');
-        $this->command->info('');
-        $this->command->info('Students:');
-        $this->command->info('  Email: alice@example.com (or bob, charlie, diana, eve)');
-        $this->command->info('  Password: password');
-        $this->command->info('');
-        $this->command->info('=== Sample Exams Created ===');
-        $this->command->info("1. {$exam1->title} ({$exam1->questions()->count()} questions, {$exam1->duration_minutes} mins)");
-        $this->command->info("2. {$exam2->title} ({$exam2->questions()->count()} questions, {$exam2->duration_minutes} mins)");
-        $this->command->info("3. {$exam3->title} (Draft - inactive)");
+        $this->command?->info('Data contoh berhasil dibuat. Kata sandi semua akun: password');
+        $this->command?->table(['Peran', 'Email'], [
+            ['Admin', $admin->email],
+            ['Dosen', $dosen->email.' / '.$dosen2->email],
+            ['Mahasiswa', 'alice@example.com (juga bob, charlie, diana, eve)'],
+        ]);
+    }
+
+    private function seedQuestions(Exam $exam, array $questions): void
+    {
+        foreach ($questions as $i => [$text, $options, $correct]) {
+            Question::updateOrCreate(
+                ['exam_id' => $exam->id, 'order' => $i + 1],
+                ['question_text' => $text, 'options' => $options, 'correct_option' => $correct, 'points' => 10]
+            );
+        }
     }
 }

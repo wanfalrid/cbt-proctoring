@@ -1,51 +1,32 @@
-<section>
-    <header>
-        <h2 class="text-base font-extrabold text-white">
-            Perbarui Kata Sandi
-        </h2>
-
-        <p class="mt-1.5 text-xs font-semibold text-slate-400">
-            Pastikan akun Anda menggunakan kata sandi yang kuat dan aman.
-        </p>
-    </header>
-
-    <form method="post" action="{{ route('password.update') }}" class="mt-6 space-y-6">
+<section class="card">
+    <div class="card-header"><h2 class="section-title">Ganti kata sandi</h2></div>
+    <form method="POST" action="{{ route('password.update') }}">
         @csrf
-        @method('put')
-
-        <div>
-            <x-input-label for="update_password_current_password" value="Kata Sandi Saat Ini" />
-            <x-text-input id="update_password_current_password" name="current_password" type="password" class="mt-2 block w-full" autocomplete="current-password" />
-            <x-input-error :messages="$errors->updatePassword->get('current_password')" class="mt-2" />
+        @method('PUT')
+        <div class="card-body space-y-5">
+            <div>
+                <label for="update_password_current_password" class="label">Kata sandi saat ini</label>
+                <x-text-input id="update_password_current_password" name="current_password" type="password" autocomplete="current-password" />
+                <x-input-error :messages="$errors->updatePassword->get('current_password')" />
+            </div>
+            <div class="grid gap-5 sm:grid-cols-2">
+                <div>
+                    <label for="update_password_password" class="label">Kata sandi baru</label>
+                    <x-text-input id="update_password_password" name="password" type="password" autocomplete="new-password" />
+                    <x-input-error :messages="$errors->updatePassword->get('password')" />
+                </div>
+                <div>
+                    <label for="update_password_password_confirmation" class="label">Ulangi kata sandi baru</label>
+                    <x-text-input id="update_password_password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" />
+                    <x-input-error :messages="$errors->updatePassword->get('password_confirmation')" />
+                </div>
+            </div>
         </div>
-
-        <div>
-            <x-input-label for="update_password_password" value="Kata Sandi Baru" />
-            <x-text-input id="update_password_password" name="password" type="password" class="mt-2 block w-full" autocomplete="new-password" />
-            <x-input-error :messages="$errors->updatePassword->get('password')" class="mt-2" />
-        </div>
-
-        <div>
-            <x-input-label for="update_password_password_confirmation" value="Konfirmasi Kata Sandi Baru" />
-            <x-text-input id="update_password_password_confirmation" name="password_confirmation" type="password" class="mt-2 block w-full" autocomplete="new-password" />
-            <x-input-error :messages="$errors->updatePassword->get('password_confirmation')" class="mt-2" />
-        </div>
-
-        <div class="flex items-center gap-4">
-            <x-primary-button>Perbarui Kata Sandi</x-primary-button>
-
+        <div class="flex items-center justify-end gap-3 border-t border-line px-5 py-4">
             @if (session('status') === 'password-updated')
-                <p
-                    x-data="{ show: true }"
-                    x-show="show"
-                    x-transition
-                    x-init="setTimeout(() => show = false, 2000)"
-                    class="text-xs font-semibold text-emerald-450 flex items-center gap-1.5"
-                >
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                    Kata sandi berhasil diperbarui.
-                </p>
+                <span x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 2500)" class="text-sm text-success">Kata sandi diganti</span>
             @endif
+            <button type="submit" class="btn btn-primary">Ganti kata sandi</button>
         </div>
     </form>
 </section>

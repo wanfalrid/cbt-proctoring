@@ -1,54 +1,45 @@
+@props(['title' => null])
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="csrf-token" content="{{ csrf_token() }}">
+<html lang="id">
+<head>
+    @include('layouts.partials.head', ['title' => $title])
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @stack('head')
+</head>
+<body x-data="{ nav: false }" @keydown.escape.window="nav = false">
+    <a href="#konten" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 btn btn-primary">Lewati ke konten</a>
 
-        <title>{{ config('app.name', 'CBT Proctoring System') }}</title>
+    {{-- Sidebar desktop --}}
+    <aside class="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-line bg-surface lg:block">
+        @include('layouts.partials.sidebar')
+    </aside>
 
-        <!-- Fonts -->
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    {{-- Sidebar mobile --}}
+    <div x-cloak x-show="nav" class="fixed inset-0 z-40 lg:hidden">
+        <div class="absolute inset-0 bg-ink/40" @click="nav = false"></div>
+        <aside class="relative h-full w-72 max-w-[85%] bg-surface shadow-xl">
+            <button type="button" @click="nav = false" class="absolute top-5 right-4 btn btn-ghost px-2" aria-label="Tutup menu">
+                <x-icon name="x" />
+            </button>
+            @include('layouts.partials.sidebar')
+        </aside>
+    </div>
 
-        <!-- Scripts -->
-        @vite(['resources/css/app.css', 'resources/js/app.js'])
-        
-        <style>
-            body {
-                font-family: 'Plus Jakarta Sans', sans-serif;
-                background-color: #0b0f19;
-            }
-            .glow-blur {
-                filter: blur(120px);
-                opacity: 0.12;
-            }
-        </style>
-    </head>
-    <body class="font-sans antialiased text-slate-200 min-h-screen relative overflow-x-hidden selection:bg-indigo-500 selection:text-white">
-        
-        <!-- Background Glowing Orbs -->
-        <div class="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full bg-indigo-650 glow-blur -z-10"></div>
-        <div class="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] rounded-full bg-violet-650 glow-blur -z-10"></div>
-        <div class="absolute top-[40%] right-[10%] w-[35%] h-[35%] rounded-full bg-emerald-600 glow-blur -z-10 opacity-5"></div>
+    <div class="lg:pl-64">
+        <header class="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-surface/95 px-4 py-3 backdrop-blur lg:hidden">
+            <button type="button" @click="nav = true" class="btn btn-ghost px-2" aria-label="Buka menu">
+                <x-icon name="menu" />
+            </button>
+            <x-application-logo class="size-7" />
+            <span class="font-serif font-semibold">LMS Proctoring</span>
+        </header>
 
-        <div class="min-h-screen flex flex-col relative z-10">
-            @include('layouts.navigation')
+        <main id="konten" class="mx-auto w-full max-w-[1200px] px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
+            <x-flash />
+            {{ $slot }}
+        </main>
+    </div>
 
-            <!-- Page Heading -->
-            @isset($header)
-                <header class="bg-[#0e1322]/40 backdrop-blur border-b border-slate-800/80">
-                    <div class="max-w-7xl mx-auto py-5 px-4 sm:px-6 lg:px-8">
-                        {{ $header }}
-                    </div>
-                </header>
-            @endisset
-
-            <!-- Page Content -->
-            <main class="flex-grow">
-                {{ $slot }}
-            </main>
-        </div>
-    </body>
+    @stack('scripts')
+</body>
 </html>

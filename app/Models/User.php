@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -50,6 +51,51 @@ class User extends Authenticatable
     public function isStudent(): bool
     {
         return $this->role === 'student';
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === 'admin';
+    }
+
+    /**
+     * Label peran dalam Bahasa Indonesia untuk tampilan.
+     */
+    public function getRoleLabelAttribute(): string
+    {
+        return self::roleLabels()[$this->role] ?? ucfirst((string) $this->role);
+    }
+
+    public static function roleLabels(): array
+    {
+        return [
+            'admin' => 'Admin',
+            'supervisor' => 'Dosen',
+            'student' => 'Mahasiswa',
+        ];
+    }
+
+    public function getInitialsAttribute(): string
+    {
+        $words = preg_split('/\s+/', trim(preg_replace('/^(Dr|Prof|Ir)\.?\s+/i', '', $this->name)));
+
+        return strtoupper(mb_substr($words[0] ?? '', 0, 1).mb_substr($words[1] ?? '', 0, 1));
+    }
+
+    /**
+     * Mata kuliah yang diampu (untuk dosen).
+     */
+    public function taughtCourses(): HasMany
+    {
+        return $this->hasMany(Course::class, 'lecturer_id');
+    }
+
+    /**
+     * Mata kuliah yang diikuti (untuk mahasiswa).
+     */
+    public function enrolledCourses(): BelongsToMany
+    {
+        return $this->belongsToMany(Course::class)->withTimestamps();
     }
 
     /**

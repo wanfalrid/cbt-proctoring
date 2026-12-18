@@ -18,15 +18,25 @@ class ProctoringEvent extends Model
      * Event type constants.
      */
     public const TYPE_FACE_MISSING = 'face_missing';
+
     public const TYPE_MULTI_FACE = 'multi_face';
+
     public const TYPE_LOOK_AWAY = 'look_away';
+
     public const TYPE_LOOK_DOWN = 'look_down';
+
     public const TYPE_TAB_SWITCH = 'tab_switch';
+
     public const TYPE_WINDOW_BLUR = 'window_blur';
+
     public const TYPE_SESSION_START = 'session_start';
+
     public const TYPE_SESSION_END = 'session_end';
+
     public const TYPE_CAMERA_ERROR = 'camera_error';
+
     public const TYPE_CONNECTION_LOST = 'connection_lost';
+
     public const TYPE_CONNECTION_RESTORED = 'connection_restored';
 
     /**
@@ -94,19 +104,19 @@ class ProctoringEvent extends Model
      */
     public function getDescriptionAttribute(): string
     {
-        return match($this->event_type) {
-            self::TYPE_FACE_MISSING => 'Face not detected',
-            self::TYPE_MULTI_FACE => 'Multiple faces detected',
-            self::TYPE_LOOK_AWAY => 'Looking away from screen',
-            self::TYPE_LOOK_DOWN => 'Looking down',
-            self::TYPE_TAB_SWITCH => 'Switched browser tab',
-            self::TYPE_WINDOW_BLUR => 'Window lost focus',
-            self::TYPE_SESSION_START => 'Proctoring started',
-            self::TYPE_SESSION_END => 'Proctoring ended',
-            self::TYPE_CAMERA_ERROR => 'Camera error',
-            self::TYPE_CONNECTION_LOST => 'Connection lost',
-            self::TYPE_CONNECTION_RESTORED => 'Connection restored',
-            default => 'Unknown event',
+        return match ($this->event_type) {
+            self::TYPE_FACE_MISSING => 'Wajah tidak terdeteksi',
+            self::TYPE_MULTI_FACE => 'Terdeteksi lebih dari satu wajah',
+            self::TYPE_LOOK_AWAY => 'Menoleh dari layar',
+            self::TYPE_LOOK_DOWN => 'Menunduk',
+            self::TYPE_TAB_SWITCH => 'Berpindah tab browser',
+            self::TYPE_WINDOW_BLUR => 'Jendela ujian kehilangan fokus',
+            self::TYPE_SESSION_START => 'Pengawasan dimulai',
+            self::TYPE_SESSION_END => 'Pengawasan berakhir',
+            self::TYPE_CAMERA_ERROR => 'Kamera bermasalah',
+            self::TYPE_CONNECTION_LOST => 'Koneksi terputus',
+            self::TYPE_CONNECTION_RESTORED => 'Koneksi pulih',
+            default => 'Kejadian tidak dikenal',
         };
     }
 

@@ -743,9 +743,14 @@ class ProctoringModule {
             }
 
             if (text && text !== indicator) {
-                text.textContent = this.state.status
-                    .replace("_", " ")
-                    .toUpperCase();
+                const labels = {
+                    normal: "Normal",
+                    suspicious: "Mencurigakan",
+                    high_risk: "Risiko tinggi",
+                    unknown: "Menyiapkan",
+                };
+                text.textContent =
+                    labels[this.state.status] ?? this.state.status;
             }
         }
 
@@ -753,14 +758,14 @@ class ProctoringModule {
         const faceEl = document.getElementById("face-status");
         if (faceEl) {
             if (this.state.multiFace) {
-                faceEl.textContent = `Multiple (${this.state.faceCount})`;
-                faceEl.className = "text-red-600";
+                faceEl.textContent = `Lebih dari satu (${this.state.faceCount})`;
+                faceEl.className = "face-bad";
             } else if (this.state.facePresent) {
-                faceEl.textContent = "Detected";
-                faceEl.className = "text-green-600";
+                faceEl.textContent = "Terdeteksi";
+                faceEl.className = "face-ok";
             } else {
-                faceEl.textContent = "Not Found";
-                faceEl.className = "text-red-600";
+                faceEl.textContent = "Tidak terlihat";
+                faceEl.className = "face-bad";
             }
         }
 

@@ -13,12 +13,12 @@ class EnsureStudent
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (!$request->user() || !$request->user()->isStudent()) {
+        if (! $request->user() || ! $request->user()->isStudent()) {
             if ($request->expectsJson()) {
-                return response()->json(['error' => 'Unauthorized. Student access required.'], 403);
+                return response()->json(['error' => 'Halaman ini khusus mahasiswa.'], 403);
             }
-            
-            abort(403, 'Unauthorized. Student access required.');
+
+            abort(403, 'Halaman ini khusus mahasiswa.');
         }
 
         return $next($request);

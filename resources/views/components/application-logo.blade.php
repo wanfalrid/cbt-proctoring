@@ -1,4 +1,6 @@
-<svg {{ $attributes }} fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+{{-- Lambang: perisai dengan mata, merujuk pengawasan ujian --}}
+<svg {{ $attributes }} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+    <path d="M16 2.5 4.5 7v8.2c0 6.8 4.9 12.5 11.5 14.3 6.6-1.8 11.5-7.5 11.5-14.3V7z" fill="#1F4E8C"/>
+    <path d="M8.5 15.5s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5z" fill="#fff"/>
+    <circle cx="16" cy="15.5" r="2.6" fill="#1F4E8C"/>
 </svg>
