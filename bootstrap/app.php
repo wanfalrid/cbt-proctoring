@@ -15,9 +15,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'supervisor' => \App\Http\Middleware\EnsureSupervisor::class,
             'student' => \App\Http\Middleware\EnsureStudent::class,
+            'admin' => \App\Http\Middleware\EnsureAdmin::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //
     })->create();
-

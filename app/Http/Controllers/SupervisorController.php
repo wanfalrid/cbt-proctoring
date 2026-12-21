@@ -4,12 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Exam;
 use App\Models\ExamSession;
-use App\Models\ProctoringLog;
 use App\Models\ProctoringEvent;
-use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
-use Illuminate\Http\JsonResponse;
 
 /**
  * Controller for supervisor dashboard and monitoring.
@@ -23,9 +21,10 @@ class SupervisorController extends Controller
     public function dashboard(): View
     {
         $user = Auth::user();
-        
+
         // Get supervisor's exams with stats
         $exams = $user->createdExams()
+            ->with('course')
             ->withCount([
                 'questions',
                 'sessions',
@@ -57,7 +56,12 @@ class SupervisorController extends Controller
                 ->count(),
         ];
 
-        return view('supervisor.dashboard', compact('exams', 'activeSessions', 'stats'));
+        $stats['courses'] = $user->taughtCourses()->count();
+        $stats['students'] = \App\Models\Course::where('lecturer_id', $user->id)
+            ->withCount('students')->get()->sum('students_count');
+        $courses = $user->taughtCourses()->withCount(['students', 'exams', 'materials'])->orderBy('code')->get();
+
+        return view('supervisor.dashboard', compact('exams', 'activeSessions', 'stats', 'courses'));
     }
 
     /**
@@ -90,7 +94,7 @@ class SupervisorController extends Controller
             ->map(function ($session) {
                 // Get latest log
                 $latestLog = $session->proctoringLogs()->latest()->first();
-                
+
                 return [
                     'id' => $session->id,
                     'user' => [
@@ -132,7 +136,7 @@ class SupervisorController extends Controller
                     'severity' => $event->severity,
                     'metadata' => $event->metadata,
                     'snapshot' => $event->snapshot, // Include snapshot if available
-                    'user_name' => $event->examSession->user->name ?? 'Unknown',
+                    'user_name' => $event->examSession->user->name ?? 'Tidak diketahui',
                     'created_at' => $event->created_at->toIso8601String(),
                 ];
             });
@@ -158,7 +162,7 @@ class SupervisorController extends Controller
         // Get proctoring logs with pagination
         $logs = $session->proctoringLogs()
             ->orderBy('created_at', 'desc')
-            ->paginate(50);
+            ->paginate(30);
 
         // Get all events
         $events = $session->proctoringEvents()
@@ -168,7 +172,14 @@ class SupervisorController extends Controller
         // Calculate statistics
         $stats = $this->calculateSessionStats($session);
 
-        return view('supervisor.monitor.session', compact('session', 'logs', 'events', 'stats'));
+        // Deret waktu yaw/pitch untuk grafik (diringkas maks. 600 titik)
+        $series = $session->proctoringLogs()
+            ->orderBy('client_timestamp')
+            ->get(['client_timestamp', 'yaw', 'pitch', 'face_present']);
+        $step = max(1, (int) ceil($series->count() / 600));
+        $series = $series->values()->filter(fn ($l, $i) => $i % $step === 0)->values();
+
+        return view('supervisor.monitor.session', compact('session', 'logs', 'events', 'stats', 'series'));
     }
 
     /**
@@ -233,7 +244,7 @@ class SupervisorController extends Controller
 
         $callback = function () use ($logs) {
             $file = fopen('php://output', 'w');
-            
+
             // Header row
             fputcsv($file, [
                 'timestamp',
@@ -276,10 +287,10 @@ class SupervisorController extends Controller
         $events = $session->proctoringEvents;
 
         $totalLogs = $logs->count();
-        
+
         return [
             'total_logs' => $totalLogs,
-            'face_present_rate' => $totalLogs > 0 
+            'face_present_rate' => $totalLogs > 0
                 ? round(($logs->where('face_present', true)->count() / $totalLogs) * 100, 1)
                 : 0,
             'suspicious_logs' => $logs->where('status', '!=', 'normal')->count(),
@@ -303,7 +314,7 @@ class SupervisorController extends Controller
     private function authorizeExam(Exam $exam): void
     {
         if ($exam->created_by !== Auth::id()) {
-            abort(403, 'Unauthorized access to this exam.');
+            abort(403, 'Anda tidak memiliki akses ke ujian ini.');
         }
     }
 }

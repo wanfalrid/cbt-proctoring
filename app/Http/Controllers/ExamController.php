@@ -4,10 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Exam;
 use App\Models\Question;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
-use Illuminate\Http\RedirectResponse;
 
 /**
  * Controller for exam management (supervisor functions).
@@ -15,25 +16,46 @@ use Illuminate\Http\RedirectResponse;
  */
 class ExamController extends Controller
 {
+    private const ATTRIBUTES = [
+        'course_id' => 'mata kuliah',
+        'title' => 'judul ujian',
+        'description' => 'deskripsi',
+        'duration_minutes' => 'durasi',
+        'passing_score' => 'nilai lulus',
+        'available_from' => 'waktu mulai',
+        'available_until' => 'waktu selesai',
+        'max_proctoring_score' => 'ambang skor pelanggaran',
+    ];
+
     /**
      * Display list of exams for supervisor.
      */
     public function index(): View
     {
-        $exams = Auth::user()->createdExams()
-            ->withCount('questions', 'sessions')
-            ->orderBy('created_at', 'desc')
-            ->paginate(10);
+        $courseId = request()->integer('course') ?: null;
 
-        return view('supervisor.exams.index', compact('exams'));
+        $exams = Auth::user()->createdExams()
+            ->with('course')
+            ->withCount('questions', 'sessions')
+            ->when($courseId, fn ($q) => $q->where('course_id', $courseId))
+            ->orderBy('created_at', 'desc')
+            ->paginate(10)
+            ->withQueryString();
+
+        $courses = Auth::user()->taughtCourses()->orderBy('code')->get();
+
+        return view('supervisor.exams.index', compact('exams', 'courses', 'courseId'));
     }
 
     /**
-     * Show form to create new exam.
+     * Form buat ujian.
      */
     public function create(): View
     {
-        return view('supervisor.exams.create');
+        $courses = Auth::user()->taughtCourses()->orderBy('code')->get();
+        $selectedCourse = request()->integer('course') ?: null;
+
+        return view('supervisor.exams.create', compact('courses', 'selectedCourse'));
     }
 
     /**
@@ -42,6 +64,7 @@ class ExamController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
+            'course_id' => ['nullable', Rule::exists('courses', 'id')->where('lecturer_id', Auth::id())],
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'duration_minutes' => 'required|integer|min:5|max:480',
@@ -51,7 +74,7 @@ class ExamController extends Controller
             'shuffle_questions' => 'boolean',
             'shuffle_options' => 'boolean',
             'max_proctoring_score' => 'required|integer|min:10|max:200',
-        ]);
+        ], [], self::ATTRIBUTES);
 
         $validated['created_by'] = Auth::id();
         $validated['shuffle_questions'] = $request->boolean('shuffle_questions');
@@ -61,7 +84,7 @@ class ExamController extends Controller
 
         return redirect()
             ->route('supervisor.exams.questions.create', $exam)
-            ->with('success', 'Exam created! Now add questions.');
+            ->with('success', 'Ujian dibuat. Sekarang tambahkan soalnya.');
     }
 
     /**
@@ -70,9 +93,9 @@ class ExamController extends Controller
     public function show(Exam $exam): View
     {
         $this->authorizeExam($exam);
-        
+
         $exam->load('questions');
-        
+
         return view('supervisor.exams.show', compact('exam'));
     }
 
@@ -82,8 +105,9 @@ class ExamController extends Controller
     public function edit(Exam $exam): View
     {
         $this->authorizeExam($exam);
-        
-        return view('supervisor.exams.edit', compact('exam'));
+        $courses = Auth::user()->taughtCourses()->orderBy('code')->get();
+
+        return view('supervisor.exams.edit', compact('exam', 'courses'));
     }
 
     /**
@@ -94,6 +118,7 @@ class ExamController extends Controller
         $this->authorizeExam($exam);
 
         $validated = $request->validate([
+            'course_id' => ['nullable', Rule::exists('courses', 'id')->where('lecturer_id', Auth::id())],
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'duration_minutes' => 'required|integer|min:5|max:480',
@@ -104,7 +129,7 @@ class ExamController extends Controller
             'shuffle_questions' => 'boolean',
             'shuffle_options' => 'boolean',
             'max_proctoring_score' => 'required|integer|min:10|max:200',
-        ]);
+        ], [], self::ATTRIBUTES);
 
         $validated['is_active'] = $request->boolean('is_active');
         $validated['shuffle_questions'] = $request->boolean('shuffle_questions');
@@ -114,7 +139,7 @@ class ExamController extends Controller
 
         return redirect()
             ->route('supervisor.exams.show', $exam)
-            ->with('success', 'Exam updated successfully.');
+            ->with('success', 'Ujian berhasil diperbarui.');
     }
 
     /**
@@ -123,12 +148,12 @@ class ExamController extends Controller
     public function destroy(Exam $exam): RedirectResponse
     {
         $this->authorizeExam($exam);
-        
+
         $exam->delete();
 
         return redirect()
             ->route('supervisor.exams.index')
-            ->with('success', 'Exam deleted successfully.');
+            ->with('success', 'Ujian dihapus.');
     }
 
     /**
@@ -137,9 +162,9 @@ class ExamController extends Controller
     public function createQuestions(Exam $exam): View
     {
         $this->authorizeExam($exam);
-        
+
         $exam->load('questions');
-        
+
         return view('supervisor.exams.questions', compact('exam'));
     }
 
@@ -156,11 +181,17 @@ class ExamController extends Controller
             'options.*' => 'required|string|max:500',
             'correct_option' => 'required|integer|min:0',
             'points' => 'required|integer|min:1|max:100',
+        ], [], [
+            'question_text' => 'teks soal',
+            'options' => 'pilihan jawaban',
+            'options.*' => 'pilihan jawaban',
+            'correct_option' => 'kunci jawaban',
+            'points' => 'poin',
         ]);
 
         // Validate correct_option is within options range
         if ($validated['correct_option'] >= count($validated['options'])) {
-            return back()->withErrors(['correct_option' => 'Invalid correct option selected.']);
+            return back()->withErrors(['correct_option' => 'Kunci jawaban tidak valid.']);
         }
 
         $validated['exam_id'] = $exam->id;
@@ -170,7 +201,7 @@ class ExamController extends Controller
 
         return redirect()
             ->route('supervisor.exams.questions.create', $exam)
-            ->with('success', 'Question added successfully.');
+            ->with('success', 'Soal berhasil ditambahkan.');
     }
 
     /**
@@ -188,7 +219,7 @@ class ExamController extends Controller
 
         return redirect()
             ->route('supervisor.exams.questions.create', $exam)
-            ->with('success', 'Question deleted successfully.');
+            ->with('success', 'Soal dihapus.');
     }
 
     /**
@@ -197,7 +228,7 @@ class ExamController extends Controller
     private function authorizeExam(Exam $exam): void
     {
         if ($exam->created_by !== Auth::id()) {
-            abort(403, 'Unauthorized access to this exam.');
+            abort(403, 'Anda tidak memiliki akses ke ujian ini.');
         }
     }
 }

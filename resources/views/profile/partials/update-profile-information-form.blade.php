@@ -1,66 +1,31 @@
-<section>
-    <header>
-        <h2 class="text-base font-extrabold text-white">
-            Informasi Profil
-        </h2>
-
-        <p class="mt-1.5 text-xs font-semibold text-slate-400">
-            Perbarui informasi profil akun dan alamat email Anda.
-        </p>
-    </header>
-
-    <form id="send-verification" method="post" action="{{ route('verification.send') }}">
-        @csrf
-    </form>
-
-    <form method="post" action="{{ route('profile.update') }}" class="mt-6 space-y-6">
-        @csrf
-        @method('patch')
-
+<section class="card">
+    <div class="card-header">
         <div>
-            <x-input-label for="name" value="Nama Lengkap" />
-            <x-text-input id="name" name="name" type="text" class="mt-2 block w-full" :value="old('name', $user->name)" required autofocus autocomplete="name" />
-            <x-input-error class="mt-2" :messages="$errors->get('name')" />
+            <h2 class="section-title">Data akun</h2>
+            <p class="text-[13px] text-muted">{{ $user->role_label }}@if($user->student_id), {{ $user->isStudent() ? 'NIM' : 'NIDN' }} {{ $user->student_id }}@endif</p>
         </div>
-
-        <div>
-            <x-input-label for="email" value="Alamat Email" />
-            <x-text-input id="email" name="email" type="email" class="mt-2 block w-full" :value="old('email', $user->email)" required autocomplete="username" />
-            <x-input-error class="mt-2" :messages="$errors->get('email')" />
-
-            @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())
-                <div class="mt-4 bg-amber-500/10 border border-amber-500/20 text-amber-400 p-4 rounded-xl text-xs font-semibold">
-                    <p class="leading-relaxed">
-                        Alamat email Anda belum terverifikasi.
-                        <button form="send-verification" class="underline block mt-2 hover:text-white transition cursor-pointer">
-                            Klik di sini untuk mengirim ulang email verifikasi.
-                        </button>
-                    </p>
-
-                    @if (session('status') === 'verification-link-sent')
-                        <p class="mt-2 text-emerald-450 font-bold">
-                            Tautan verifikasi baru telah dikirim ke alamat email Anda.
-                        </p>
-                    @endif
-                </div>
-            @endif
+    </div>
+    <form id="send-verification" method="POST" action="{{ route('verification.send') }}">@csrf</form>
+    <form method="POST" action="{{ route('profile.update') }}">
+        @csrf
+        @method('PATCH')
+        <div class="card-body space-y-5">
+            <x-field label="Nama" name="name">
+                <x-text-input id="name" name="name" :value="old('name', $user->name)" required autocomplete="name" />
+            </x-field>
+            <x-field label="Email" name="email">
+                <x-text-input id="email" type="email" name="email" :value="old('email', $user->email)" required autocomplete="username" />
+                @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())
+                    <p class="hint">Email belum diverifikasi. <button form="send-verification" class="link">Kirim ulang tautan verifikasi</button></p>
+                    @if (session('status') === 'verification-link-sent')<p class="hint text-success">Tautan verifikasi baru sudah dikirim.</p>@endif
+                @endif
+            </x-field>
         </div>
-
-        <div class="flex items-center gap-4">
-            <x-primary-button>Simpan Perubahan</x-primary-button>
-
+        <div class="flex items-center justify-end gap-3 border-t border-line px-5 py-4">
             @if (session('status') === 'profile-updated')
-                <p
-                    x-data="{ show: true }"
-                    x-show="show"
-                    x-transition
-                    x-init="setTimeout(() => show = false, 2000)"
-                    class="text-xs font-semibold text-emerald-450 flex items-center gap-1.5"
-                >
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                    Profil berhasil diperbarui.
-                </p>
+                <span x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 2500)" class="text-sm text-success">Tersimpan</span>
             @endif
+            <button type="submit" class="btn btn-primary">Simpan</button>
         </div>
     </form>
 </section>

@@ -33,14 +33,29 @@ php artisan db:seed      # Seeds sample accounts and exams
 ```
 
 **Seeded test accounts** (password: `password`):
-- Supervisor: `supervisor@example.com`
-- Students: `alice@example.com`, `bob@example.com`, etc.
+- Admin: `admin@example.com`
+- Dosen (role `supervisor`): `supervisor@example.com`, `dosen2@example.com`
+- Mahasiswa (role `student`): `alice@example.com`, `bob@example.com`, etc.
 
 ## Architecture
 
 ### Role-based system
 
-Two roles: `supervisor` and `student`. Enforced via `EnsureSupervisor` and `EnsureStudent` middleware. All supervisor routes are prefixed `/supervisor`, all student routes `/student`. Models check roles via `isSupervisor()` / `isStudent()` helpers on `User`.
+Three roles stored in `users.role` (string): `admin`, `supervisor` (shown as "Dosen" in the UI) and `student` ("Mahasiswa"). Enforced via `EnsureAdmin`, `EnsureSupervisor` and `EnsureStudent` middleware (aliases `admin`, `supervisor`, `student`). Route prefixes: `/admin` (`admin.*`), `/supervisor` (`supervisor.*`, exams + monitoring), `/dosen` (`lecturer.*`, courses/materials/grade recap), `/student` (`student.*`). Helpers: `isAdmin()`, `isSupervisor()`, `isStudent()`, `role_label`.
+
+### LMS layer
+
+- `courses` (code, name, semester, `lecturer_id`) + pivot `course_user` (enrolled students) + `materials` (file on `local` disk or link).
+- `exams.course_id` is nullable: null = general exam visible to all students; otherwise only enrolled students see/start it (`Exam::scopeVisibleTo`, `ExamSessionController::canSee`).
+- Admin manages users, courses and enrollment; dosen uploads materials and exports grade recap CSV per course; mahasiswa sees courses, materials, exams and `student.grades`.
+- Material downloads go through `materials.download` (admin, course lecturer, or enrolled student only).
+
+### UI
+
+- Light academic theme. Tokens and component classes (`.card`, `.btn-*`, `.input`, `.table`, `.badge-*`, `.nav-item`) live in `resources/css/app.css` (`@theme`). Fonts are self-hosted via `@fontsource-variable/public-sans` and `source-serif-4` (no Google Fonts).
+- App shell: `resources/views/layouts/app.blade.php` + `layouts/partials/sidebar.blade.php` (menu per role). Reusable Blade components in `resources/views/components` (`x-page-header`, `x-stat`, `x-badge`, `x-icon`, `x-field`, `x-empty-state`, `x-session-status`, `x-exam-availability`, `x-confirm-delete`).
+- UI language is Indonesian; default locale `id` with translations in `lang/id`, timezone `Asia/Jakarta`.
+- `student/exams/take.blade.php` has a DOM contract used by `exam.js` and `proctoring.js` (ids, `.question-card`, `.question-nav-btn`, `.status-indicator`, `window.examConfig`); `LmsTest::test_exam_page_keeps_dom_contract_for_proctoring_scripts` guards it.
 
 ### Proctoring data flow
 

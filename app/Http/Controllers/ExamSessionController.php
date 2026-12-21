@@ -4,11 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Exam;
 use App\Models\ExamSession;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\JsonResponse;
 
 /**
  * Controller for exam sessions (student taking exams).
@@ -22,12 +22,13 @@ class ExamSessionController extends Controller
     public function availableExams(): View
     {
         $now = now();
-        
-        $exams = Exam::where('is_active', true)
-            ->where('available_from', '<=', $now)
-            ->where('available_until', '>=', $now)
+
+        $exams = Exam::visibleTo(Auth::user())
+            ->with('course')
+            ->where('is_active', true)
+            ->where('available_until', '>=', $now->copy()->subDays(14))
             ->withCount('questions')
-            ->orderBy('available_until')
+            ->orderBy('available_from')
             ->get();
 
         // Get user's existing sessions
@@ -43,10 +44,13 @@ class ExamSessionController extends Controller
      */
     public function showConsent(Exam $exam): View|RedirectResponse
     {
-        if (!$exam->isAvailable()) {
+        if (! $this->canSee($exam)) {
+            abort(403, 'Ujian ini bukan untuk mata kuliah yang Anda ikuti.');
+        }
+        if (! $exam->isAvailable()) {
             return redirect()
                 ->route('student.exams.available')
-                ->with('error', 'This exam is not currently available.');
+                ->with('error', 'Ujian ini sedang tidak tersedia.');
         }
 
         // Check if user already has a completed session
@@ -58,7 +62,7 @@ class ExamSessionController extends Controller
         if ($existingSession) {
             return redirect()
                 ->route('student.exams.available')
-                ->with('error', 'You have already completed this exam.');
+                ->with('error', 'Anda sudah menyelesaikan ujian ini.');
         }
 
         return view('student.exams.consent', compact('exam'));
@@ -69,10 +73,13 @@ class ExamSessionController extends Controller
      */
     public function start(Request $request, Exam $exam): RedirectResponse
     {
-        if (!$exam->isAvailable()) {
+        if (! $this->canSee($exam)) {
+            abort(403, 'Ujian ini bukan untuk mata kuliah yang Anda ikuti.');
+        }
+        if (! $exam->isAvailable()) {
             return redirect()
                 ->route('student.exams.available')
-                ->with('error', 'This exam is not currently available.');
+                ->with('error', 'Ujian ini sedang tidak tersedia.');
         }
 
         // Check for existing active session
@@ -94,7 +101,7 @@ class ExamSessionController extends Controller
         if ($completedSession) {
             return redirect()
                 ->route('student.exams.available')
-                ->with('error', 'You have already completed this exam.');
+                ->with('error', 'Anda sudah menyelesaikan ujian ini.');
         }
 
         // Create new session
@@ -127,15 +134,16 @@ class ExamSessionController extends Controller
         if ($session->status !== 'in_progress') {
             return redirect()
                 ->route('student.exams.result', $session)
-                ->with('info', 'This exam session has ended.');
+                ->with('info', 'Sesi ujian ini sudah berakhir.');
         }
 
         // Check if time has expired
         if ($session->hasExpired()) {
             $this->finishSession($session);
+
             return redirect()
                 ->route('student.exams.result', $session)
-                ->with('info', 'Time has expired. Your answers have been submitted.');
+                ->with('info', 'Waktu habis. Jawaban Anda sudah dikirim otomatis.');
         }
 
         $exam = $session->exam;
@@ -164,6 +172,7 @@ class ExamSessionController extends Controller
 
         if ($session->hasExpired()) {
             $this->finishSession($session);
+
             return response()->json(['error' => 'Time expired', 'redirect' => route('student.exams.result', $session)], 400);
         }
 
@@ -174,7 +183,7 @@ class ExamSessionController extends Controller
 
         // Verify question belongs to this exam
         $question = $session->exam->questions()->find($validated['question_id']);
-        if (!$question) {
+        if (! $question) {
             return response()->json(['error' => 'Invalid question'], 400);
         }
 
@@ -185,7 +194,7 @@ class ExamSessionController extends Controller
         } else {
             unset($answers[$validated['question_id']]);
         }
-        
+
         $session->update(['answers' => $answers]);
 
         return response()->json([
@@ -211,6 +220,7 @@ class ExamSessionController extends Controller
             if ($request->expectsJson()) {
                 return response()->json(['redirect' => route('student.exams.result', $session)]);
             }
+
             return redirect()->route('student.exams.result', $session);
         }
 
@@ -225,7 +235,7 @@ class ExamSessionController extends Controller
 
         return redirect()
             ->route('student.exams.result', $session)
-            ->with('success', 'Exam submitted successfully.');
+            ->with('success', 'Ujian berhasil dikirim.');
     }
 
     /**
@@ -237,7 +247,7 @@ class ExamSessionController extends Controller
             abort(403);
         }
 
-        $session->load(['exam.questions', 'proctoringEvents' => function($query) {
+        $session->load(['exam.questions', 'proctoringEvents' => function ($query) {
             $query->orderBy('created_at', 'desc')->limit(20);
         }]);
 
@@ -286,13 +296,19 @@ class ExamSessionController extends Controller
     /**
      * Finish the exam session and calculate score.
      */
+    private function canSee(Exam $exam): bool
+    {
+        return $exam->course_id === null
+            || Auth::user()->enrolledCourses()->whereKey($exam->course_id)->exists();
+    }
+
     private function finishSession(ExamSession $session): void
     {
         $session->calculateScore();
-        
+
         // Determine final status based on proctoring score
         $status = $session->isHighRisk() ? 'flagged' : 'completed';
-        
+
         $session->update([
             'ended_at' => now(),
             'status' => $status,
