@@ -33,6 +33,14 @@ class ProctoringModule {
             lookDownTimeout: 3000, // ms before flagging look down
             multiFaceResetDelay: 1000, // ms tanpa wajah ganda sebelum episode dianggap selesai
 
+            // Perbandingan ukuran wajah untuk menghitung arah kepala. Diturunkan dari
+            // model wajah kanonik MediaPipe dan dicocokkan dengan hasil detektor.
+            pose: {
+                noseDepth: 0.7, // kedalaman hidung dari mata / jarak antarmata
+                earAmplitude: 0.654, // jarak hidung ke garis telinga / jarak antartelinga
+                earOffset: 8.4, // derajat, posisi netral hidung di bawah garis telinga
+            },
+
             // Jeda sebelum blur dicatat, untuk menunggu apakah halaman ikut
             // tersembunyi (pindah tab) sehingga cukup dicatat sebagai tab_switch
             blurConfirmDelay: 500, // ms
@@ -51,6 +59,9 @@ class ProctoringModule {
                 tabSwitch: 3,
                 windowBlur: 3,
             },
+
+            // Ukuran potongan wajah pada deteksi tahap 2, relatif terhadap kotak wajah
+            faceCropScale: 1.8,
 
             // Batas waktu memuat model MediaPipe (ms)
             detectorLoadTimeout: 30000,
@@ -98,6 +109,10 @@ class ProctoringModule {
         this.video = null;
         this.canvas = null; // Canvas for snapshot capture
         this.faceDetector = null;
+        this.lastDetections = [];
+        this.cropCanvas = null; // potongan wajah untuk deteksi tahap 2
+        this.frameAspect = 4 / 3;
+        this.isProcessingFrame = false;
 
         // Intervals
         this.processingInterval = null;
@@ -248,7 +263,7 @@ class ProctoringModule {
         });
 
         detector.onResults((results) => {
-            this.processDetectionResults(results);
+            this.lastDetections = results.detections || [];
         });
 
         let timer;
@@ -270,6 +285,49 @@ class ProctoringModule {
     }
 
     /**
+     * Deteksi dua tahap.
+     * Tahap 1 memakai seluruh frame untuk menghitung jumlah wajah. MediaPipe
+     * mengecilkan gambar ke 128 x 128 piksel, sehingga titik wajah menjadi kasar
+     * pada jarak duduk normal. Tahap 2 mendeteksi ulang potongan di sekitar wajah
+     * pertama agar titik mata, hidung, dan telinga lebih teliti.
+     */
+    async detectFaces(image) {
+        const frameWidth = image.videoWidth || image.naturalWidth || image.width;
+        const frameHeight = image.videoHeight || image.naturalHeight || image.height;
+
+        await this.faceDetector.send({ image });
+        const faces = this.lastDetections;
+        if (faces.length === 0 || !frameWidth || !frameHeight) return faces;
+        this.frameAspect = frameWidth / frameHeight;
+
+        const box = faces[0].boundingBox;
+        const size = Math.max(box.width * frameWidth, box.height * frameHeight) * this.config.faceCropScale;
+        const left = box.xCenter * frameWidth - size / 2;
+        const top = box.yCenter * frameHeight - size / 2;
+
+        if (!this.cropCanvas) {
+            this.cropCanvas = document.createElement("canvas");
+            this.cropCanvas.width = this.cropCanvas.height = 256;
+        }
+        const ctx = this.cropCanvas.getContext("2d");
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.drawImage(image, left, top, size, size, 0, 0, 256, 256);
+
+        await this.faceDetector.send({ image: this.cropCanvas });
+        const offCenter = (d) => Math.hypot(d.boundingBox.xCenter - 0.5, d.boundingBox.yCenter - 0.5);
+        const refined = [...this.lastDetections].sort((a, b) => offCenter(a) - offCenter(b))[0];
+        if (!refined || !refined.landmarks) return faces;
+
+        // Kembalikan titik wajah ke koordinat frame penuh
+        const landmarks = refined.landmarks.map((point) => ({
+            x: (left + point.x * size) / frameWidth,
+            y: (top + point.y * size) / frameHeight,
+        }));
+        return [{ boundingBox: box, landmarks }, ...faces.slice(1)];
+    }
+
+    /**
      * Start the proctoring session.
      */
     start() {
@@ -284,10 +342,18 @@ class ProctoringModule {
         const processFrame = async () => {
             if (!this.state.isRunning) return;
 
+            if (this.isProcessingFrame) return; // frame sebelumnya belum selesai
+            this.isProcessingFrame = true;
+
             try {
-                await this.faceDetector.send({ image: this.video });
+                const detections = await this.detectFaces(this.video);
+                if (this.state.isRunning) {
+                    this.processDetectionResults({ detections });
+                }
             } catch (error) {
                 console.warn("[Proctoring] Frame processing error:", error);
+            } finally {
+                this.isProcessingFrame = false;
             }
         };
 
@@ -424,79 +490,45 @@ class ProctoringModule {
     }
 
     /**
-     * Estimate head pose from face detection bounding box.
-     * Uses geometric approximation since MediaPipe Face Detection
-     * doesn't provide full landmarks like Face Mesh.
+     * Perkirakan arah kepala (derajat) dari titik mata, hidung, dan telinga.
+     *
+     * Hidung berada di depan mata dan telinga, sehingga bergeser terhadap
+     * keduanya ketika kepala berputar. Pergeseran dibagi jarak antarmata atau
+     * antartelinga agar hasil tidak bergantung pada jarak duduk dan posisi wajah.
+     * yaw positif/negatif = menoleh, pitch negatif = menunduk.
      */
     estimateHeadPose(detection) {
-        if (!detection || !detection.boundingBox) {
-            return { yaw: 0, pitch: 0, roll: 0 };
-        }
+        const unknown = { yaw: 0, pitch: 0, roll: 0 };
+        const points = detection && (detection.landmarks || detection.relativeKeypoints);
+        if (!points || points.length < 6) return unknown;
 
-        const bbox = detection.boundingBox;
+        // Titik MediaPipe: 0 mata kanan, 1 mata kiri, 2 hidung, 4 telinga kanan, 5 telinga kiri
+        const aspect = this.frameAspect || 4 / 3;
+        const raw = points.map((p) => ({ x: p.x * aspect, y: p.y }));
+        const rollRad = Math.atan2(raw[1].y - raw[0].y, raw[1].x - raw[0].x);
 
-        // Extract bounding box dimensions (handle both lowercase and uppercase variations)
-        const xmin = bbox.xmin !== undefined ? bbox.xmin : (bbox.xMin !== undefined ? bbox.xMin : 0);
-        const ymin = bbox.ymin !== undefined ? bbox.ymin : (bbox.yMin !== undefined ? bbox.yMin : 0);
-        const width = bbox.width || 0;
-        const height = bbox.height || 0;
+        // Luruskan kemiringan kepala terhadap garis mata
+        const cos = Math.cos(rollRad);
+        const sin = Math.sin(rollRad);
+        const p = raw.map(({ x, y }) => ({ x: x * cos + y * sin, y: y * cos - x * sin }));
 
-        // Get face center relative to frame center (0.5 is center)
-        const faceCenterX = bbox.xCenter !== undefined ? bbox.xCenter : (xmin + width / 2);
-        const faceCenterY = bbox.yCenter !== undefined ? bbox.yCenter : (ymin + height / 2);
+        const eyeDistance = p[1].x - p[0].x;
+        const earDistance = Math.abs(p[5].x - p[4].x);
+        if (!(eyeDistance > 0) || !(earDistance > 0)) return unknown;
 
-        // Estimate yaw from horizontal position
-        let yaw = (faceCenterX - 0.5) * -60;
+        const { noseDepth, earAmplitude, earOffset } = this.config.pose;
+        const noseShift = (p[2].x - (p[0].x + p[1].x) / 2) / eyeDistance;
+        const yawRad = Math.atan(noseShift / noseDepth);
 
-        // Estimate pitch from vertical position
-        let pitch = (faceCenterY - 0.5) * -40;
+        // Jarak antartelinga menyempit saat menoleh, dikoreksi dengan cos(yaw)
+        const noseDrop = ((p[2].y - (p[4].y + p[5].y) / 2) / earDistance) * Math.cos(yawRad);
+        const downRad = Math.asin(this.clamp(noseDrop / earAmplitude, -1, 1));
 
-        // Use bounding box aspect ratio for roll estimation
-        const aspectRatio = height > 0 ? (width / height) : 1;
-        let roll = (aspectRatio - 0.75) * 30;
-
-        // Fallback for safety to prevent NaN
-        if (isNaN(yaw)) yaw = 0;
-        if (isNaN(pitch)) pitch = 0;
-        if (isNaN(roll)) roll = 0;
-
-        // Check for landmarks or relativeKeypoints to refine estimation
-        const landmarks = detection.landmarks || detection.relativeKeypoints;
-        if (landmarks && landmarks.length >= 6) {
-            const rightEye = landmarks[0];
-            const leftEye = landmarks[1];
-            const nose = landmarks[2];
-
-            if (rightEye && leftEye && nose) {
-                // Better yaw estimation from eye-nose relationship
-                const eyeCenter = {
-                    x: (rightEye.x + leftEye.x) / 2,
-                    y: (rightEye.y + leftEye.y) / 2,
-                };
-
-                const noseOffset = nose.x - eyeCenter.x;
-                const refinedYaw = noseOffset * -100;
-
-                // Better pitch from eye-nose vertical relationship
-                const eyeNoseDistance = nose.y - eyeCenter.y;
-                const refinedPitch = (eyeNoseDistance - 0.1) * -100;
-
-                const finalYaw = isNaN(refinedYaw) ? yaw : refinedYaw;
-                const finalPitch = isNaN(refinedPitch) ? pitch : refinedPitch;
-                const finalRoll = isNaN(roll) ? 0 : roll;
-
-                return {
-                    yaw: this.clamp(finalYaw, -45, 45),
-                    pitch: this.clamp(finalPitch, -45, 45),
-                    roll: this.clamp(finalRoll, -30, 30),
-                };
-            }
-        }
-
+        const deg = 180 / Math.PI;
         return {
-            yaw: this.clamp(yaw, -45, 45),
-            pitch: this.clamp(pitch, -45, 45),
-            roll: this.clamp(roll, -30, 30),
+            yaw: this.clamp(-yawRad * deg, -60, 60),
+            pitch: this.clamp(earOffset - downRad * deg, -60, 60),
+            roll: this.clamp(rollRad * deg, -60, 60),
         };
     }
 

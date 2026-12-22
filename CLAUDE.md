@@ -81,6 +81,10 @@ Violation scoring deltas are defined in `ProctoringEvent::SCORE_DELTAS`. The ses
 
 One "leaving the exam" episode records exactly one event: `tab_switch` when the page becomes hidden, otherwise `window_blur` if focus stays lost for `blurConfirmDelay` (500 ms) while the page is still visible. The episode ends when the page is visible and focused again. Listeners are registered once before camera init, but events are only recorded while `state.isRunning` is true (after `start()`), so fixing camera permissions on the locked screen is never penalised. Guarded by `tests/js/browser-monitor.test.mjs`.
 
+### Head pose
+
+`detectFaces()` runs MediaPipe twice per frame: full frame (face count), then a crop around the first face, because the detector downsamples its input to 128x128 and keypoints are too coarse at normal sitting distance. `estimateHeadPose()` returns real degrees from eye/nose/ear ratios (constants in `config.pose`, derived from MediaPipe's canonical face model), so distance to the camera does not matter. Never feed tests with invented keypoints: use `tests/js/fixtures/pose-landmarks.json` (real detector output at known angles). `tests/blackbox/scenario.py` checks the whole path with a video of a 3D head.
+
 ### Visual rules
 
 `look_away`, `look_down`, `face_missing` and `multi_face` each record one event per episode. A `multi_face` episode ends only after `multiFaceResetDelay` (1000 ms) without a second face, so detector flicker does not create new events. Guarded by `tests/js/visual-rules.test.mjs`.

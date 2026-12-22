@@ -8,35 +8,45 @@ import vm from "node:vm";
 const source = readFileSync(new URL("../../resources/js/proctoring.js", import.meta.url), "utf8");
 const STEP = 200;
 
-const face = (nx, ny) => ({
-    boundingBox: { xCenter: 0.5, yCenter: 0.5, width: 0.3, height: 0.4 },
-    landmarks: [{ x: 0.4, y: 0.4 }, { x: 0.6, y: 0.4 }, { x: nx, y: ny }, {}, {}, {}],
+// Titik wajah hasil MediaPipe Face Detection dua tahap pada model kepala 3D
+// (model wajah kanonik MediaPipe) dengan sudut dan jarak kamera yang diketahui.
+const samples = JSON.parse(readFileSync(new URL("./fixtures/pose-landmarks.json", import.meta.url), "utf8"));
+const toDetection = (sample) => ({
+    boundingBox: { xCenter: 0.5, yCenter: 0.5, width: 0.2, height: 0.27 },
+    landmarks: sample.landmarks.map(([x, y]) => ({ x, y })),
 });
-const NORMAL = [face(0.5, 0.5)];
-const TURN_A = [face(0.8, 0.5)];
-const TURN_B = [face(0.2, 0.5)];
-const DOWN = [face(0.5, 0.75)];
-const NONE = [];
-const TWO = [face(0.5, 0.5), face(0.5, 0.5)];
+const pose = (yaw, down) => toDetection(samples.find((s) => s.yaw === yaw && s.down === down && s.distance === 60));
 
-/** Jalankan rangkaian [masukan, durasi ms] dan kembalikan kejadian serta skor. */
-function run(...segments) {
-    let now = 0;
+const NORMAL = [pose(0, 0)];
+const TURN_A = [pose(30, 0)];
+const TURN_B = [pose(-30, 0)];
+const DOWN = [pose(0, 30)];
+const NONE = [];
+const TWO = [pose(0, 0), pose(0, 0)];
+
+/** Muat modul asli dengan jam tiruan. */
+function load(clock = { now: 0 }) {
     const win = new EventTarget();
     const doc = new EventTarget();
     doc.getElementById = () => null;
     doc.querySelector = () => null;
-    const context = { window: win, document: doc, console, setTimeout, clearTimeout, setInterval, clearInterval, Date: { now: () => now }, Math, JSON, Promise, isNaN };
+    const context = { window: win, document: doc, console, setTimeout, clearTimeout, setInterval, clearInterval, Date: { now: () => clock.now }, Math, JSON, Promise, isNaN };
     vm.createContext(context);
     vm.runInContext(source, context);
-    const m = new win.ProctoringModule({ sessionId: 1, routes: {}, csrfToken: "x" });
+    return new win.ProctoringModule({ sessionId: 1, routes: {}, csrfToken: "x" });
+}
+
+/** Jalankan rangkaian [masukan, durasi ms] dan kembalikan kejadian serta skor. */
+function run(...segments) {
+    const clock = { now: 0 };
+    const m = load(clock);
     const events = [];
     m.sendEvent = (type) => events.push(type);
 
     m.processDetectionResults({ detections: NORMAL });
     for (const [detections, duration] of segments) {
         for (let t = 0; t < duration; t += STEP) {
-            now += STEP;
+            clock.now += STEP;
             m.processDetectionResults({ detections });
         }
     }
@@ -64,4 +74,25 @@ cases.forEach(([name, segments, expected, score], i) => {
         assert.deepEqual(result.events, expected);
         assert.equal(result.score, score);
     });
+});
+
+test("13. Arah kepala mendekati sudut sebenarnya pada jarak 40, 60, dan 80 cm", () => {
+    const m = load();
+    const yawErrors = [];
+    const pitchErrors = [];
+    for (const sample of samples) {
+        const { yaw, pitch } = m.estimateHeadPose(toDetection(sample));
+        const yawError = Math.abs(-yaw - sample.yaw);
+        const pitchError = Math.abs(-pitch - sample.down);
+        assert.ok(yawError <= 13 && pitchError <= 13, `yaw ${sample.yaw}, tunduk ${sample.down}, ${sample.distance} cm: ${yaw}, ${pitch}`);
+        yawErrors.push(yawError);
+        pitchErrors.push(pitchError);
+    }
+    const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
+    assert.ok(mean(yawErrors) < 4 && mean(pitchErrors) < 4);
+});
+
+test("14. Tanpa titik wajah lengkap, arah kepala tidak dinilai", () => {
+    const { yaw, pitch, roll } = load().estimateHeadPose({ boundingBox: { xCenter: 0.9, yCenter: 0.9 }, landmarks: [] });
+    assert.deepEqual([yaw, pitch, roll], [0, 0, 0]);
 });
