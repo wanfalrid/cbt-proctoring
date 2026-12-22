@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class Material extends Model
 {
+    protected $table = 'materi';
+
     protected $fillable = [
         'course_id',
         'title',

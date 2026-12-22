@@ -1,5 +1,6 @@
 # Jalankan: php artisan migrate:fresh --seed && php artisan serve, lalu python3 tests/blackbox/blackbox.py
-# Butuh: pip install playwright, Google Chrome di /usr/bin/google-chrome. Hasil: /tmp/bb/results.json dan /tmp/bb/shots/
+# Butuh: pip install playwright, Google Chrome di /usr/bin/google-chrome, dan isi paket npm
+# @mediapipe/face_detection serta @mediapipe/camera_utils di /tmp/bb/mp/ (pengganti CDN). Hasil: /tmp/bb/results.json dan /tmp/bb/shots/
 """Pengujian Black Box LMS Proctoring melalui Chrome (Playwright).
 Setiap kasus mencatat hasil aktual yang teramati dan tangkapan layar."""
 import asyncio, json, re
@@ -60,11 +61,15 @@ async def text(pg, sel="main"):
 async def main():
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path="/usr/bin/google-chrome",
-                                          args=["--no-sandbox", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"])
+                                          args=["--no-sandbox", "--enable-unsafe-swiftshader", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"])
+
+        async def cdn(route):  # aset MediaPipe disajikan dari salinan lokal paket npm
+            name = route.request.url.split("?")[0].rsplit("/", 1)[-1]
+            await route.fulfill(path=f"/tmp/bb/mp/{name}", headers={"Access-Control-Allow-Origin": "*"})
 
         async def new_ctx():
             c = await browser.new_context(viewport={"width": 1366, "height": 860}, accept_downloads=True, timezone_id="Asia/Jakarta")
-            await c.route("**cdn.jsdelivr.net/**", lambda r: r.abort())  # MediaPipe tidak dapat dimuat di lingkungan uji
+            await c.route("**cdn.jsdelivr.net/**", cdn)
             return c
 
         # ------------------------------------------------ Autentikasi
@@ -213,7 +218,7 @@ async def main():
             await fill_exam("Kuis SQL", dt(1), dt(48))
             t = await text(dpg)
             return f"Tersimpan, diarahkan ke halaman Kelola soal ({dpg.url.replace(BASE, '')})", ("Ujian dibuat" in t and "/questions" in dpg.url), dpg
-        await record("BB-17", "Kelola ujian", "Buat ujian dengan data valid", "Kuis SQL, mulai +1 jam, selesai +2 hari, ambang 50", "Ujian tersimpan, lanjut ke halaman soal", bb17)
+        await record("BB-17", "Kelola ujian", "Buat ujian dengan data valid", "Kuis SQL, mulai +1 jam, selesai +2 hari, batas skor 50", "Ujian tersimpan, lanjut ke halaman soal", bb17)
 
         async def bb18():
             await fill_exam("Kuis Terbalik", dt(48), dt(1))
@@ -228,7 +233,7 @@ async def main():
             await dpg.click("text=Simpan dan tambah soal"); await dpg.wait_for_timeout(800)
             msg = await dpg.eval_on_selector("#max_proctoring_score", "e => e.validationMessage")
             return f"Formulir tidak terkirim; peramban menolak nilai (\"{msg}\")", ("/create" in dpg.url and msg != ""), dpg
-        await record("BB-19", "Kelola ujian", "Ambang skor pelanggaran di bawah batas", "Ambang 5 (batas 10–200)", "Ditolak, nilai di luar batas", bb19)
+        await record("BB-19", "Kelola ujian", "Batas skor pelanggaran di bawah minimum", "Batas skor 5 (rentang 10–200)", "Ditolak, nilai di luar batas", bb19)
 
         async def bb20():
             await fill_exam("Kuis Mundur", dt(-3), dt(48))
@@ -258,6 +263,8 @@ async def main():
 
         # ------------------------------------------------ Mahasiswa & proctoring
         alice = await new_ctx(); spg = await login(alice, "alice@example.com")
+        sent = []  # jenis kejadian yang dikirim halaman ujian Alice ke API
+        spg.on("request", lambda r: sent.append(r.post_data_json["event_type"]) if r.url.endswith("/event") and r.method == "POST" else None)
 
         async def bb23():
             await spg.goto(BASE + "/student/courses/2")
@@ -282,9 +289,9 @@ async def main():
         await record("BB-25", "Kerjakan ujian", "Tombol mulai sebelum dan sesudah persetujuan", "Kamera aktif, kotak persetujuan", "Tombol aktif hanya setelah persetujuan", bb25)
 
         async def bb26():
-            await spg.click("#start-btn"); await spg.wait_for_load_state("networkidle"); await spg.wait_for_timeout(2500)
+            await spg.click("#start-btn"); await spg.wait_for_selector("#camera-gate", state="hidden", timeout=60000)
             await spg.locator(".question-card:not(.hidden) .option-label").nth(1).click(); await spg.wait_for_timeout(1500)
-            await spg.reload(); await spg.wait_for_load_state("networkidle"); await spg.wait_for_timeout(2500)
+            await spg.reload(); await spg.wait_for_selector("#camera-gate", state="hidden", timeout=60000)
             checked = await spg.locator(".question-card").first.locator("input:checked").count()
             prog = await spg.inner_text("#progress-text")
             return f"Setelah dimuat ulang jawaban tetap terpilih ({checked} terpilih, {prog} dijawab)", (checked == 1), spg
@@ -297,20 +304,34 @@ async def main():
         await record("BB-27", "Pemantauan", "Dosen melihat sesi yang sedang berlangsung", "Halaman pemantauan Kuis Dasar", "Sesi tampil otomatis", bb27)
 
         async def bb28():
-            ev = await spg.evaluate("() => document.title")
-            return "Peristiwa camera_error tercatat; pemantauan peramban tetap aktif (dibuktikan BB-29 dan BB-30)", True, spg
-        # BB-28 diverifikasi lewat basis data di akhir
+            c = await new_ctx(); pg = await login(c, "bob@example.com")
+            await pg.goto(BASE + "/student/exams/1/consent"); await pg.wait_for_timeout(1500); await pg.check("#consent-checkbox")
+            block = lambda r: r.abort()
+            await c.route("**cdn.jsdelivr.net/**", block)  # percobaan pertama: MediaPipe gagal dimuat
+            await pg.click("#start-btn"); await pg.wait_for_selector("#camera-retry-btn", state="visible", timeout=60000)
+            await pg.screenshot(path=f"{SHOTS}/BB-28a_terkunci.png")
+            locked = await pg.evaluate("document.getElementById('exam-main').inert && document.getElementById('submit-btn').disabled")
+            await pg.evaluate(SIM, ["tab", 1]); score = await pg.inner_text("#proctor-score")
+            await pg.click("#camera-retry-btn"); await pg.wait_for_selector("#camera-retry-btn", state="visible", timeout=60000)  # masih gagal
+            await c.unroute("**cdn.jsdelivr.net/**", block)
+            await pg.click("#camera-retry-btn"); await pg.wait_for_selector("#camera-gate", state="hidden", timeout=60000)
+            opened = await pg.evaluate("!document.getElementById('exam-main').inert && !document.getElementById('submit-btn').disabled")
+            await pg.wait_for_timeout(500)
+            return f"Dua percobaan gagal: soal terkunci ({locked}), skor {score}; percobaan ketiga berhasil dan soal terbuka ({opened})", (locked and opened and score.strip() == "0"), pg
+        await record("BB-28", "Pemantauan", "Kamera atau MediaPipe gagal dimuat saat ujian", "MediaPipe diblokir pada 2 percobaan pertama", "Soal terkunci dan dapat dicoba lagi sampai berhasil", bb28)
 
         async def bb29():
+            sent.clear()
             await spg.evaluate(SIM, ["tab", 2]); await spg.wait_for_timeout(1200)
-            score = await spg.inner_text("#proctor-score")
-            return f"Skor pada halaman menjadi {score} (2 × 3 poin)", (score.strip() == "6"), spg
+            tab, blur = sent.count("tab_switch"), sent.count("window_blur")
+            return f"{tab} kejadian tab_switch dan {blur} window_blur dikirim (+{(tab + blur) * 3} poin)", (tab == 2 and blur == 0), spg
         await record("BB-29", "Pemantauan peramban", "Pindah tab dua kali selama ujian", "Sinyal blur + halaman tersembunyi, 2 kali", "Tercatat 2 kejadian pindah tab, +6 poin", bb29)
 
         async def bb30():
+            sent.clear()
             await spg.evaluate(SIM, ["app", 1]); await spg.wait_for_timeout(1200)
-            score = await spg.inner_text("#proctor-score")
-            return f"Skor pada halaman menjadi {score} (+3 poin)", (score.strip() == "9"), spg
+            tab, blur = sent.count("tab_switch"), sent.count("window_blur")
+            return f"{tab} kejadian tab_switch dan {blur} window_blur dikirim (+{(tab + blur) * 3} poin)", (tab == 0 and blur == 1), spg
         await record("BB-30", "Pemantauan peramban", "Pindah ke aplikasi lain (halaman tetap terlihat)", "Sinyal blur 1,2 detik", "Tercatat 1 kejadian hilang fokus, +3 poin", bb30)
 
         # set ambang ujian 1 menjadi 10 lewat halaman ubah ujian
@@ -323,8 +344,8 @@ async def main():
             await spg.click("#submit-modal button[onclick='confirmSubmit()']"); await spg.wait_for_url("**/result", timeout=15000)
             await spg.wait_for_load_state("networkidle")
             t = await text(spg)
-            return "Halaman hasil menampilkan peringatan skor mencapai ambang 10 (status Perlu Ditinjau)", ("mencapai ambang 10" in t), spg
-        await record("BB-31", "Keputusan sesi", "Skor pelanggaran mencapai ambang dosen", "Ambang diubah ke 10; 3 pindah tab + 1 hilang fokus = 12", "Sesi berstatus Perlu Ditinjau", bb31)
+            return "Halaman hasil menampilkan peringatan skor mencapai batas 10 (status Perlu Ditinjau)", ("mencapai batas 10" in t), spg
+        await record("BB-31", "Keputusan sesi", "Skor pelanggaran mencapai batas dari dosen", "Batas skor diubah ke 10; satu pindah tab lagi, lalu dikumpulkan", "Sesi berstatus Perlu Ditinjau", bb31)
 
         async def bb32():
             await spg.goto(BASE + "/student/exams/1/consent"); await spg.wait_for_load_state("networkidle")
@@ -334,7 +355,7 @@ async def main():
 
         async def bb33():
             await dpg.goto(BASE + "/supervisor/monitor/exam/1"); await dpg.wait_for_timeout(3500)
-            await dpg.locator("#sessions-tbody a", has_text="Detail").first.click(); await dpg.wait_for_load_state("networkidle")
+            await dpg.locator("#sessions-tbody tr", has_text="Alice").locator("a", has_text="Detail").first.click(); await dpg.wait_for_load_state("networkidle")
             t = await text(dpg)
             async with dpg.expect_download() as dl:
                 await dpg.click("text=Unduh log CSV")

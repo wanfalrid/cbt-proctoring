@@ -15,6 +15,8 @@ class Exam extends Model
 {
     use HasFactory;
 
+    protected $table = 'ujian';
+
     protected $fillable = [
         'created_by',
         'course_id',
@@ -65,7 +67,7 @@ class Exam extends Model
     {
         return $query->where(function ($q) use ($user) {
             $q->whereNull('course_id')
-                ->orWhereIn('course_id', $user->enrolledCourses()->pluck('courses.id'));
+                ->orWhereIn('course_id', $user->enrolledCourses()->pluck('kelas.id'));
         });
     }
 

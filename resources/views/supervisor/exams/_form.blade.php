@@ -38,9 +38,9 @@
 
     <fieldset class="border-t border-line pt-6">
         <legend class="section-title mb-1">Pengawasan</legend>
-        <p class="mb-4 text-sm text-muted">Setiap pelanggaran menambah skor: wajah tidak terlihat +2, menoleh +2, menunduk +2, pindah tab +3, jendela kehilangan fokus +3, lebih dari satu wajah +5. Sesi yang mencapai ambang ditandai untuk ditinjau.</p>
+        <p class="mb-4 text-sm text-muted">Setiap pelanggaran menambah skor: wajah tidak terlihat +2, menoleh +2, menunduk +2, pindah tab +3, jendela kehilangan fokus +3, lebih dari satu wajah +5. Sesi yang mencapai batas skor ditandai untuk ditinjau.</p>
         <div class="grid gap-5 sm:grid-cols-2">
-            <x-field label="Ambang skor pelanggaran" name="max_proctoring_score" required hint="Antara 10 dan 200. Bawaan sistem: 50.">
+            <x-field label="Batas skor pelanggaran" name="max_proctoring_score" required hint="Antara 10 dan 200. Bawaan sistem: 50.">
                 <x-text-input id="max_proctoring_score" type="number" min="10" max="200" name="max_proctoring_score" :value="old('max_proctoring_score', $exam->max_proctoring_score ?? 50)" required />
             </x-field>
         </div>

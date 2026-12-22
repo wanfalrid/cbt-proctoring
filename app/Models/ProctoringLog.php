@@ -15,6 +15,8 @@ class ProctoringLog extends Model
 {
     use HasFactory;
 
+    protected $table = 'log_pemantauan';
+
     protected $fillable = [
         'exam_session_id',
         'user_id',

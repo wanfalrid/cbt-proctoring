@@ -29,11 +29,26 @@
                 <span>Tersambung</span>
             </div>
 
-            <button id="submit-btn" type="button" onclick="submitExam()" class="btn btn-primary">Kumpulkan</button>
+            <button id="submit-btn" type="button" onclick="submitExam()" class="btn btn-primary" disabled>Kumpulkan</button>
         </div>
     </header>
 
-    <main class="mx-auto grid max-w-[1320px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    {{-- Soal terkunci sampai kamera dan detektor wajah siap (dibuka oleh exam.js) --}}
+    <div id="camera-gate" class="fixed inset-0 z-20 grid place-items-center bg-paper px-4">
+        <div class="card w-full max-w-md p-6" aria-live="polite">
+            <div id="camera-gate-loading">
+                <h2 class="font-serif text-xl font-semibold">Menyiapkan kamera</h2>
+                <p class="mt-3 text-muted">Soal akan terbuka setelah kamera dan deteksi wajah siap.</p>
+            </div>
+            <div id="camera-gate-failed" hidden>
+                <h2 class="font-serif text-xl font-semibold">Kamera belum siap</h2>
+                <p class="mt-3 text-muted">Izinkan akses kamera di peramban, tutup aplikasi lain yang memakai kamera, dan periksa koneksi internet. Waktu ujian tetap berjalan.</p>
+                <button id="camera-retry-btn" type="button" class="btn btn-primary mt-6">Coba lagi</button>
+            </div>
+        </div>
+    </div>
+
+    <main id="exam-main" inert class="mx-auto grid max-w-[1320px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         {{-- Soal --}}
         <section id="questions-container" class="min-w-0">
             @foreach ($questions as $index => $question)

@@ -82,7 +82,7 @@ class CourseController extends Controller
     {
         $data = $request->validate([
             'student_ids' => ['required', 'array', 'min:1'],
-            'student_ids.*' => ['integer', Rule::exists('users', 'id')->where('role', 'student')],
+            'student_ids.*' => ['integer', Rule::exists('pengguna', 'id')->where('role', 'student')],
         ], ['student_ids.required' => 'Pilih minimal satu mahasiswa.']);
 
         $course->students()->syncWithoutDetaching($data['student_ids']);
@@ -105,11 +105,11 @@ class CourseController extends Controller
     private function validated(Request $request, ?Course $course = null): array
     {
         return $request->validate([
-            'code' => ['required', 'string', 'max:20', Rule::unique('courses')->ignore($course?->id)],
+            'code' => ['required', 'string', 'max:20', Rule::unique('kelas')->ignore($course?->id)],
             'name' => ['required', 'string', 'max:255'],
             'semester' => ['nullable', 'string', 'max:30'],
             'description' => ['nullable', 'string'],
-            'lecturer_id' => ['nullable', Rule::exists('users', 'id')->where('role', 'supervisor')],
+            'lecturer_id' => ['nullable', Rule::exists('pengguna', 'id')->where('role', 'supervisor')],
         ], [], [
             'code' => 'kode',
             'name' => 'nama mata kuliah',

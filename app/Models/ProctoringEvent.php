@@ -56,6 +56,8 @@ class ProctoringEvent extends Model
         self::TYPE_CONNECTION_RESTORED => 0,
     ];
 
+    protected $table = 'kejadian_pemantauan';
+
     protected $fillable = [
         'exam_session_id',
         'user_id',

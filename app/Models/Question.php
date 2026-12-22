@@ -14,6 +14,8 @@ class Question extends Model
 {
     use HasFactory;
 
+    protected $table = 'soal';
+
     protected $fillable = [
         'exam_id',
         'question_text',

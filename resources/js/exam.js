@@ -32,10 +32,7 @@
      * Initialize the exam interface.
      */
     async function init() {
-        // Initialize proctoring
-        await initProctoring();
-
-        // Start timer
+        // Waktu ujian dihitung server sejak sesi dibuat, jadi tetap berjalan
         startTimer();
 
         // Load saved answers into UI
@@ -43,6 +40,9 @@
 
         // Set up beforeunload warning
         window.addEventListener("beforeunload", handleBeforeUnload);
+
+        // Soal terkunci sampai kamera dan detektor wajah siap
+        await initProctoring();
 
         console.log("[Exam] Initialized");
     }
@@ -53,6 +53,8 @@
     async function initProctoring() {
         if (typeof window.ProctoringModule === "undefined") {
             console.warn("[Exam] Proctoring module not loaded");
+            await waitForCameraRetry();
+            window.location.reload();
             return;
         }
 
@@ -72,10 +74,47 @@
             },
         });
 
-        const success = await proctoring.initialize();
-        if (success) {
-            proctoring.start();
+        while (!(await proctoring.initialize())) {
+            await waitForCameraRetry();
         }
+
+        if (isSubmitting) return;
+        proctoring.start();
+        unlockExam();
+    }
+
+    /**
+     * Tampilkan pesan kamera gagal, lalu tunggu peserta menekan Coba lagi.
+     */
+    function waitForCameraRetry() {
+        const loading = document.getElementById("camera-gate-loading");
+        const failed = document.getElementById("camera-gate-failed");
+        const button = document.getElementById("camera-retry-btn");
+
+        loading.hidden = true;
+        failed.hidden = false;
+        button.focus();
+
+        return new Promise((resolve) => {
+            button.addEventListener(
+                "click",
+                () => {
+                    failed.hidden = true;
+                    loading.hidden = false;
+                    resolve();
+                },
+                { once: true },
+            );
+        });
+    }
+
+    /**
+     * Buka soal setelah kamera dan detektor siap.
+     */
+    function unlockExam() {
+        document.getElementById("camera-gate").hidden = true;
+        document.getElementById("exam-main").inert = false;
+        document.getElementById("submit-btn").disabled = false;
     }
 
     /**

@@ -88,7 +88,7 @@ class UserController extends Controller
     {
         return $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user?->id)],
+            'email' => ['required', 'email', 'max:255', Rule::unique('pengguna')->ignore($user?->id)],
             'role' => ['required', Rule::in(array_keys(User::roleLabels()))],
             'student_id' => ['nullable', 'string', 'max:30'],
             'password' => [$user ? 'nullable' : 'required', Password::min(8)],

@@ -25,6 +25,7 @@ function setup() {
     const events = [];
     m.sendEvent = (type) => events.push(type);
     m.setupBrowserEventListeners();
+    m.state.isRunning = true; // soal sudah terbuka
 
     const fire = {
         blur() { doc.focused = false; win.dispatchEvent(new Event("blur")); },
@@ -78,4 +79,12 @@ test("7. Skor lokal bertambah sekali per episode", async () => {
     const { m, fire } = setup();
     fire.blur(); await wait(5); fire.hide(); await wait(DELAY * 2);
     assert.equal(m.state.currentScore, 3);
+});
+
+test("8. Selama soal terkunci karena kamera belum siap, sinyal peramban tidak dicatat", async () => {
+    const { m, events, fire } = setup();
+    m.state.isRunning = false;
+    fire.blur(); await wait(5); fire.hide(); await wait(DELAY * 2);
+    fire.show(); fire.focus(); fire.blur(); await wait(DELAY * 2);
+    assert.deepEqual(events, []);
 });

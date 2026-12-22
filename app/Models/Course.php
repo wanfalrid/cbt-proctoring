@@ -15,6 +15,8 @@ class Course extends Model
 {
     use HasFactory;
 
+    protected $table = 'kelas';
+
     protected $fillable = [
         'code',
         'name',
@@ -30,7 +32,7 @@ class Course extends Model
 
     public function students(): BelongsToMany
     {
-        return $this->belongsToMany(User::class)->withTimestamps()->orderBy('name');
+        return $this->belongsToMany(User::class, 'peserta_kelas')->withTimestamps()->orderBy('name');
     }
 
     public function materials(): HasMany

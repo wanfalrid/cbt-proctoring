@@ -56,7 +56,7 @@
                         ['Persetujuan', 'Mahasiswa membaca aturan pengawasan dan mengizinkan akses kamera sebelum ujian dimulai.'],
                         ['Deteksi di browser', 'MediaPipe mengenali wajah dan menghitung sudut yaw, pitch, dan roll setiap saat.'],
                         ['Pencatatan angka', 'Setiap detik browser mengirim angka sudut dan status. Wajah hilang, menoleh, atau pindah tab dicatat sebagai kejadian.'],
-                        ['Tinjauan dosen', 'Dosen memantau sesi secara langsung. Sesi dengan skor pelanggaran di atas ambang ditandai untuk ditinjau.'],
+                        ['Tinjauan dosen', 'Dosen memantau sesi secara langsung. Sesi dengan skor pelanggaran yang mencapai batas ditandai untuk ditinjau.'],
                     ] as $i => [$title, $text])
                         <li class="bg-surface p-6">
                             <div class="font-serif text-2xl font-semibold text-accent">{{ $i + 1 }}</div>

@@ -15,6 +15,8 @@ class ExamSession extends Model
 {
     use HasFactory;
 
+    protected $table = 'sesi_ujian';
+
     protected $fillable = [
         'exam_id',
         'user_id',

@@ -112,7 +112,7 @@ class LmsTest extends TestCase
         $this->actingAs($this->admin)->post(route('admin.users.store'), [
             'name' => 'Dosen Baru', 'email' => 'baru@kampus.ac.id', 'role' => 'supervisor', 'password' => 'rahasia123',
         ])->assertRedirect(route('admin.users.index'));
-        $this->assertDatabaseHas('users', ['email' => 'baru@kampus.ac.id', 'role' => 'supervisor']);
+        $this->assertDatabaseHas('pengguna', ['email' => 'baru@kampus.ac.id', 'role' => 'supervisor']);
 
         $this->actingAs($this->admin)->delete(route('admin.users.destroy', $this->admin))->assertSessionHas('error');
         $this->assertModelExists($this->admin);
@@ -153,7 +153,7 @@ class LmsTest extends TestCase
         ];
         $this->actingAs($this->dosenLain)->post(route('supervisor.exams.store'), $payload)->assertSessionHasErrors('course_id');
         $this->actingAs($this->dosen)->post(route('supervisor.exams.store'), $payload)->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('exams', ['title' => 'Kuis', 'course_id' => $this->course->id]);
+        $this->assertDatabaseHas('ujian', ['title' => 'Kuis', 'course_id' => $this->course->id]);
     }
 
     public function test_material_upload_and_download_permissions(): void
@@ -190,7 +190,8 @@ class LmsTest extends TestCase
         foreach (['id="timer"', 'id="connection-indicator"', 'id="submit-btn"', 'id="questions-container"', 'id="proctoring-panel"',
             'id="proctoring-video"', 'id="proctor-status"', 'id="face-status"', 'id="proctor-score"', 'id="progress-text"',
             'id="question-nav"', 'id="submit-modal"', 'id="modal-answered"', 'onclick="confirmSubmit()"', 'onclick="hideSubmitModal()"',
-            'class="question-card', 'question-nav-btn', 'status-indicator', 'window.examConfig', 'proctoringEventBatch'] as $needle) {
+            'class="question-card', 'question-nav-btn', 'status-indicator', 'window.examConfig', 'proctoringEventBatch',
+            'id="camera-gate"', 'id="camera-gate-loading"', 'id="camera-gate-failed"', 'id="camera-retry-btn"', 'id="exam-main" inert'] as $needle) {
             $this->assertStringContainsString($needle, $html, "Elemen hilang: {$needle}");
         }
     }
@@ -224,6 +225,6 @@ class LmsTest extends TestCase
             'password' => 'password123', 'password_confirmation' => 'password123',
         ])->assertRedirect(route('dashboard', absolute: false));
 
-        $this->assertDatabaseHas('users', ['email' => 'mb@kampus.ac.id', 'role' => 'student', 'student_id' => '202304099']);
+        $this->assertDatabaseHas('pengguna', ['email' => 'mb@kampus.ac.id', 'role' => 'student', 'student_id' => '202304099']);
     }
 }

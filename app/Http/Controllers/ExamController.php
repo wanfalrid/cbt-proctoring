@@ -24,7 +24,7 @@ class ExamController extends Controller
         'passing_score' => 'nilai lulus',
         'available_from' => 'waktu mulai',
         'available_until' => 'waktu selesai',
-        'max_proctoring_score' => 'ambang skor pelanggaran',
+        'max_proctoring_score' => 'batas skor pelanggaran',
     ];
 
     /**
@@ -64,7 +64,7 @@ class ExamController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'course_id' => ['nullable', Rule::exists('courses', 'id')->where('lecturer_id', Auth::id())],
+            'course_id' => ['nullable', Rule::exists('kelas', 'id')->where('lecturer_id', Auth::id())],
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'duration_minutes' => 'required|integer|min:5|max:480',
@@ -118,7 +118,7 @@ class ExamController extends Controller
         $this->authorizeExam($exam);
 
         $validated = $request->validate([
-            'course_id' => ['nullable', Rule::exists('courses', 'id')->where('lecturer_id', Auth::id())],
+            'course_id' => ['nullable', Rule::exists('kelas', 'id')->where('lecturer_id', Auth::id())],
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'duration_minutes' => 'required|integer|min:5|max:480',

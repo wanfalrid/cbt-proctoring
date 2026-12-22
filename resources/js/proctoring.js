@@ -51,6 +51,9 @@ class ProctoringModule {
                 windowBlur: 3,
             },
 
+            // Batas waktu memuat model MediaPipe (ms)
+            detectorLoadTimeout: 30000,
+
             // Snapshot settings
             captureSnapshot: true, // Whether to capture snapshots on violations
             snapshotQuality: 0.6, // JPEG quality (0-1)
@@ -119,9 +122,12 @@ class ProctoringModule {
             // Create canvas for snapshot capture
             this.canvas = document.createElement("canvas");
 
-            // Pemantauan peramban tidak bergantung pada kamera/MediaPipe,
-            // jadi dipasang lebih dulu agar tetap aktif jika kamera gagal.
+            // Listener dipasang sekali. Kejadian baru dicatat setelah start(),
+            // yaitu ketika kamera siap dan soal terbuka.
             this.setupBrowserEventListeners();
+
+            // Percobaan ulang: lepaskan kamera dari percobaan sebelumnya
+            this.releaseCamera();
 
             // Request webcam access
             const stream = await navigator.mediaDevices.getUserMedia({
@@ -153,6 +159,7 @@ class ProctoringModule {
             return true;
         } catch (error) {
             console.error("[Proctoring] Initialization failed:", error);
+            this.releaseCamera();
             this.onError(error.message);
 
             await this.sendEvent("camera_error", "warning", {
@@ -164,37 +171,73 @@ class ProctoringModule {
     }
 
     /**
+     * Matikan aliran kamera yang sedang dipakai.
+     */
+    releaseCamera() {
+        if (this.video && this.video.srcObject) {
+            this.video.srcObject.getTracks().forEach((track) => track.stop());
+            this.video.srcObject = null;
+        }
+    }
+
+    /**
+     * Muat ulang skrip MediaPipe bila pemuatan awal halaman gagal.
+     */
+    loadFaceDetectionScript() {
+        if (typeof FaceDetection !== "undefined") {
+            return Promise.resolve();
+        }
+        return new Promise((resolve, reject) => {
+            const script = document.createElement("script");
+            script.src = "https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/face_detection.js";
+            script.crossOrigin = "anonymous";
+            script.onload = () => resolve();
+            script.onerror = () => {
+                script.remove();
+                reject(new Error("MediaPipe FaceDetection not loaded"));
+            };
+            document.head.appendChild(script);
+        });
+    }
+
+    /**
      * Initialize MediaPipe Face Detection.
+     * Selesai hanya jika model benar-benar termuat.
      */
     async initializeFaceDetector() {
-        return new Promise((resolve, reject) => {
-            try {
-                // Check if FaceDetection is available
-                if (typeof FaceDetection === "undefined") {
-                    throw new Error("MediaPipe FaceDetection not loaded");
-                }
+        await this.loadFaceDetectionScript();
 
-                this.faceDetector = new FaceDetection({
-                    locateFile: (file) => {
-                        return `https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/${file}`;
-                    },
-                });
-
-                this.faceDetector.setOptions({
-                    model: "short", // 'short' for faster, 'full' for more accurate
-                    minDetectionConfidence: 0.5,
-                });
-
-                this.faceDetector.onResults((results) => {
-                    this.processDetectionResults(results);
-                });
-
-                // Wait a bit for initialization
-                setTimeout(resolve, 500);
-            } catch (error) {
-                reject(error);
-            }
+        const detector = new FaceDetection({
+            locateFile: (file) => {
+                return `https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/${file}`;
+            },
         });
+
+        detector.setOptions({
+            model: "short", // 'short' for faster, 'full' for more accurate
+            minDetectionConfidence: 0.5,
+        });
+
+        detector.onResults((results) => {
+            this.processDetectionResults(results);
+        });
+
+        let timer;
+        try {
+            await Promise.race([
+                detector.initialize(),
+                new Promise((_, reject) => {
+                    timer = setTimeout(
+                        () => reject(new Error("MediaPipe model load timeout")),
+                        this.config.detectorLoadTimeout,
+                    );
+                }),
+            ]);
+        } finally {
+            clearTimeout(timer);
+        }
+
+        this.faceDetector = detector;
     }
 
     /**
@@ -537,6 +580,9 @@ class ProctoringModule {
         // - halaman tersembunyi (pindah tab/minimize) -> tab_switch
         // - fokus hilang tetapi halaman tetap terlihat (pindah aplikasi) -> window_blur
         document.addEventListener("visibilitychange", () => {
+            if (!this.state.isRunning) {
+                return; // soal masih terkunci, peserta mungkin mengatur izin kamera
+            }
             if (document.hidden) {
                 this.cancelPendingBlur();
                 if (this.state.awayEpisode) {
@@ -559,7 +605,7 @@ class ProctoringModule {
 
         // Window blur (lost focus while page may still be visible)
         window.addEventListener("blur", () => {
-            if (this.state.awayEpisode || document.hidden) {
+            if (!this.state.isRunning || this.state.awayEpisode || document.hidden) {
                 return;
             }
             this.cancelPendingBlur();

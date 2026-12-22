@@ -177,7 +177,7 @@ class ExamSessionController extends Controller
         }
 
         $validated = $request->validate([
-            'question_id' => 'required|integer|exists:questions,id',
+            'question_id' => 'required|integer|exists:soal,id',
             'answer' => 'nullable|integer|min:0',
         ]);
 

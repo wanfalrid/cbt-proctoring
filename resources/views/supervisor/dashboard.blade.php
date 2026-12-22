@@ -7,7 +7,7 @@
         <x-stat label="Mata kuliah diampu" :value="$stats['courses']" :hint="$stats['students'].' mahasiswa terdaftar'" />
         <x-stat label="Ujian dibuat" :value="$stats['total_exams']" />
         <x-stat label="Sesi berlangsung" :value="$stats['active_sessions']" tone="accent" />
-        <x-stat label="Ditandai hari ini" :value="$stats['flagged_today']" :tone="$stats['flagged_today'] ? 'danger' : 'default'" hint="Skor pelanggaran melewati ambang" />
+        <x-stat label="Ditandai hari ini" :value="$stats['flagged_today']" :tone="$stats['flagged_today'] ? 'danger' : 'default'" hint="Skor pelanggaran mencapai batas" />
     </div>
 
     <section class="card mt-8">

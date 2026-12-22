@@ -27,7 +27,7 @@
                     @if ($session->status === 'flagged')
                         <div class="mt-4 flex gap-3 rounded-md border border-danger/25 bg-danger-soft px-4 py-3 text-sm text-danger">
                             <x-icon name="alert" class="mt-0.5" />
-                            <span>Skor pelanggaran Anda mencapai ambang {{ $limit }}. Sesi ini akan ditinjau dosen sebelum nilai ditetapkan.</span>
+                            <span>Skor pelanggaran Anda mencapai batas {{ $limit }}. Sesi ini akan ditinjau dosen sebelum nilai ditetapkan.</span>
                         </div>
                     @endif
                 </div>

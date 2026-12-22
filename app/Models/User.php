@@ -16,6 +16,8 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
+    protected $table = 'pengguna';
+
     protected $fillable = [
         'name',
         'email',
@@ -95,7 +97,7 @@ class User extends Authenticatable
      */
     public function enrolledCourses(): BelongsToMany
     {
-        return $this->belongsToMany(Course::class)->withTimestamps();
+        return $this->belongsToMany(Course::class, 'peserta_kelas')->withTimestamps();
     }
 
     /**
