@@ -88,4 +88,29 @@ class ProctoringScoreTest extends TestCase
 
         $this->assertSame(0, $this->session->fresh()->proctoring_score);
     }
+
+    /**
+     * Batas keputusan (Tabel 4.20): skor 19 dibandingkan beberapa ambang.
+     * Status Perlu Ditinjau (flagged) bila S >= ambang, selain itu Selesai.
+     */
+    public function test_session_status_boundary_against_threshold(): void
+    {
+        $cases = [[50, 'completed'], [20, 'completed'], [19, 'flagged'], [15, 'flagged']];
+
+        foreach ($cases as [$threshold, $expected]) {
+            $this->session->exam->update(['max_proctoring_score' => $threshold]);
+            $session = ExamSession::create([
+                'exam_id' => $this->session->exam_id, 'user_id' => User::factory()->create(['role' => 'student'])->id,
+                'started_at' => now(), 'status' => 'in_progress', 'answers' => [],
+            ]);
+            foreach (['look_away', 'look_away', 'look_down', 'face_missing', 'tab_switch', 'window_blur', 'multi_face'] as $type) {
+                $this->actingAs($session->user)->postJson(route('api.proctoring.event', $session), $this->event($type))->assertOk();
+            }
+            $this->actingAs($session->user)->postJson(route('student.exams.submit', $session))->assertOk();
+
+            $session->refresh();
+            $this->assertSame(19, $session->proctoring_score, "skor pada ambang {$threshold}");
+            $this->assertSame($expected, $session->status, "status pada ambang {$threshold}");
+        }
+    }
 }
