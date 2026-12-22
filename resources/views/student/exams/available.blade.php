@@ -6,7 +6,7 @@
     ];
 @endphp
 <x-app-layout title="Ujian">
-    <x-page-header title="Ujian" subtitle="Ujian dari mata kuliah yang Anda ikuti. Setiap ujian hanya bisa dikerjakan satu kali." />
+    <x-page-header title="Ujian" subtitle="Ujian dari kelas yang Anda ikuti. Setiap ujian hanya bisa dikerjakan satu kali." />
 
     @if ($exams->isEmpty())
         <div class="card"><x-empty-state icon="clipboard" title="Belum ada ujian" text="Ujian dari dosen pengampu akan muncul di sini sesuai jadwalnya." /></div>

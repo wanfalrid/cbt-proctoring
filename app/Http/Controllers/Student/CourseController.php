@@ -23,7 +23,7 @@ class CourseController extends Controller
     public function show(Course $course): View
     {
         $user = Auth::user();
-        abort_unless($course->hasStudent($user), 403, 'Anda tidak terdaftar pada mata kuliah ini.');
+        abort_unless($course->hasStudent($user), 403, 'Anda tidak terdaftar pada kelas ini.');
 
         $course->load(['lecturer', 'materials'])->loadCount('students');
         $exams = $course->exams()->where('is_active', true)->withCount('questions')->orderBy('available_from')->get();

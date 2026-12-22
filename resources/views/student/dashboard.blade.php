@@ -2,7 +2,7 @@
     <x-page-header title="Halo, {{ \Illuminate\Support\Str::of(auth()->user()->name)->explode(' ')->first() }}" subtitle="Ujian yang perlu dikerjakan dan perkembangan nilai Anda semester ini." />
 
     <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <x-stat label="Mata kuliah" :value="$stats['courses']" />
+        <x-stat label="Kelas" :value="$stats['courses']" />
         <x-stat label="Ujian dibuka" :value="$stats['open_exams']" :tone="$stats['open_exams'] ? 'accent' : 'default'" />
         <x-stat label="Ujian selesai" :value="$stats['completed']" />
         <x-stat label="Rata-rata nilai" :value="$stats['completed'] ? str_replace('.', ',', $stats['average']) : '-'" />
@@ -28,11 +28,11 @@
         <div class="space-y-6">
             <section class="card">
                 <div class="card-header">
-                    <h2 class="section-title">Mata kuliah saya</h2>
+                    <h2 class="section-title">Kelas saya</h2>
                     <a href="{{ route('student.courses.index') }}" class="text-sm link">Lihat semua</a>
                 </div>
                 @if ($courses->isEmpty())
-                    <x-empty-state icon="book" title="Belum terdaftar di mata kuliah" text="Hubungi admin akademik atau dosen untuk didaftarkan." />
+                    <x-empty-state icon="book" title="Belum terdaftar di kelas" text="Hubungi admin akademik atau dosen untuk didaftarkan." />
                 @else
                     <ul class="divide-y divide-line">
                         @foreach ($courses as $c)

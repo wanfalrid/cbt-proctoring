@@ -1,13 +1,13 @@
 <x-app-layout title="Beranda admin">
-    <x-page-header title="Beranda admin" subtitle="Ringkasan pengguna, mata kuliah, dan aktivitas ujian di LMS.">
+    <x-page-header title="Beranda admin" subtitle="Ringkasan pengguna, kelas, dan aktivitas ujian di LMS.">
         <a href="{{ route('admin.users.create') }}" class="btn btn-secondary"><x-icon name="plus" :size="16" /> Tambah pengguna</a>
-        <a href="{{ route('admin.courses.create') }}" class="btn btn-primary"><x-icon name="plus" :size="16" /> Buka mata kuliah</a>
+        <a href="{{ route('admin.courses.create') }}" class="btn btn-primary"><x-icon name="plus" :size="16" /> Buka kelas</a>
     </x-page-header>
 
     <div class="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
         <x-stat label="Mahasiswa" :value="$stats['students']" />
         <x-stat label="Dosen" :value="$stats['lecturers']" />
-        <x-stat label="Mata kuliah" :value="$stats['courses']" />
+        <x-stat label="Kelas" :value="$stats['courses']" />
         <x-stat label="Ujian" :value="$stats['exams']" />
         <x-stat label="Sesi berlangsung" :value="$stats['active_sessions']" tone="accent" />
         <x-stat label="Perlu ditinjau" :value="$stats['flagged_sessions']" :tone="$stats['flagged_sessions'] ? 'danger' : 'default'" />
@@ -16,17 +16,17 @@
     <div class="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <section class="card">
             <div class="card-header">
-                <h2 class="section-title">Mata kuliah terbaru</h2>
+                <h2 class="section-title">Kelas terbaru</h2>
                 <a href="{{ route('admin.courses.index') }}" class="text-sm link">Lihat semua</a>
             </div>
             @if ($courses->isEmpty())
-                <x-empty-state icon="book" title="Belum ada mata kuliah" text="Buka mata kuliah pertama, lalu tetapkan dosen pengampu dan daftarkan mahasiswa.">
-                    <a href="{{ route('admin.courses.create') }}" class="btn btn-primary">Buka mata kuliah</a>
+                <x-empty-state icon="book" title="Belum ada kelas" text="Buka kelas pertama, lalu tetapkan dosen pengampu dan daftarkan mahasiswa.">
+                    <a href="{{ route('admin.courses.create') }}" class="btn btn-primary">Buka kelas</a>
                 </x-empty-state>
             @else
                 <div class="overflow-x-auto">
                     <table class="table">
-                        <thead><tr><th>Mata kuliah</th><th>Dosen pengampu</th><th class="text-right">Mahasiswa</th><th class="text-right">Ujian</th></tr></thead>
+                        <thead><tr><th>Kelas</th><th>Dosen pengampu</th><th class="text-right">Mahasiswa</th><th class="text-right">Ujian</th></tr></thead>
                         <tbody>
                             @foreach ($courses as $course)
                                 <tr>

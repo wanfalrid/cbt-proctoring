@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Materi pembelajaran yang diunggah dosen pada sebuah mata kuliah.
+ * Materi pembelajaran yang diunggah dosen pada sebuah kelas.
  */
 class Material extends Model
 {

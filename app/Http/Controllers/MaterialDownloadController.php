@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * Unduh berkas materi. Boleh diakses admin, dosen pengampu,
- * dan mahasiswa yang terdaftar pada mata kuliahnya.
+ * dan mahasiswa yang terdaftar pada kelasnya.
  */
 class MaterialDownloadController extends Controller
 {
@@ -21,7 +21,7 @@ class MaterialDownloadController extends Controller
             || $course->lecturer_id === $user->id
             || ($user->isStudent() && $course->hasStudent($user));
 
-        abort_unless($allowed, 403, 'Anda tidak terdaftar pada mata kuliah ini.');
+        abort_unless($allowed, 403, 'Anda tidak terdaftar pada kelas ini.');
         abort_unless($material->file_path && Storage::disk('local')->exists($material->file_path), 404, 'Berkas tidak ditemukan.');
 
         return Storage::disk('local')->download($material->file_path, $material->file_name);

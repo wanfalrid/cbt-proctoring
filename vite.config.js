@@ -10,6 +10,7 @@ export default defineConfig({
                 "resources/js/app.js",
                 "resources/js/proctoring.js",
                 "resources/js/exam.js",
+                "resources/js/consent.js",
             ],
             refresh: true,
         }),

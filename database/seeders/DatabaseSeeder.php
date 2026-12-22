@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Hash;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Data contoh LMS: 1 admin, 2 dosen, 5 mahasiswa, 3 mata kuliah,
+     * Data contoh LMS: 1 admin, 2 dosen, 5 mahasiswa, 3 kelas,
      * materi, dan 3 ujian. Semua akun memakai kata sandi "password".
      */
     public function run(): void
@@ -46,7 +46,7 @@ class DatabaseSeeder extends Seeder
             ['eve@example.com', 'Eve Rahmawati', '202304005'],
         ])->map(fn ($s) => $make($s[0], ['name' => $s[1], 'role' => 'student', 'student_id' => $s[2]]));
 
-        // Mata kuliah
+        // Kelas
         $algo = Course::updateOrCreate(['code' => 'TRPL-201'], [
             'name' => 'Algoritma dan Pemrograman',
             'semester' => 'Ganjil 2026/2027',

@@ -5,7 +5,7 @@
     "scripts": {
         "build": "vite build",
         "dev": "vite",
-        "test:js": "node --test tests/js/browser-monitor.test.mjs"
+        "test:js": "node --test tests/js/browser-monitor.test.mjs tests/js/visual-rules.test.mjs"
     },
     "devDependencies": {
         "@tailwindcss/forms": "^0.5.2",

@@ -4,19 +4,19 @@
         $user->isAdmin() => [
             ['Beranda', 'home', 'admin.dashboard', 'admin.dashboard'],
             ['Pengguna', 'users', 'admin.users.index', 'admin.users.*'],
-            ['Mata kuliah', 'book', 'admin.courses.index', ['admin.courses.*', 'lecturer.*']],
+            ['Kelas', 'book', 'admin.courses.index', ['admin.courses.*', 'lecturer.*']],
             ['Ujian', 'clipboard', 'supervisor.exams.index', 'supervisor.exams.*'],
             ['Pemantauan', 'monitor', 'supervisor.exams.index', 'supervisor.monitor.*', false],
         ],
         $user->isSupervisor() => [
             ['Beranda', 'home', 'supervisor.dashboard', 'supervisor.dashboard'],
-            ['Mata kuliah', 'book', 'lecturer.courses.index', 'lecturer.*'],
+            ['Kelas', 'book', 'lecturer.courses.index', 'lecturer.*'],
             ['Ujian', 'clipboard', 'supervisor.exams.index', 'supervisor.exams.*'],
             ['Pemantauan', 'monitor', 'supervisor.exams.index', 'supervisor.monitor.*', false],
         ],
         default => [
             ['Beranda', 'home', 'student.dashboard', 'student.dashboard'],
-            ['Mata kuliah', 'book', 'student.courses.index', 'student.courses.*'],
+            ['Kelas', 'book', 'student.courses.index', 'student.courses.*'],
             ['Ujian', 'clipboard', 'student.exams.available', 'student.exams.*'],
             ['Nilai saya', 'award', 'student.grades', 'student.grades'],
         ],

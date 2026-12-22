@@ -153,8 +153,8 @@ async def main():
             await apg.select_option("#lecturer_id", label="Dr. Ahmad Fauzi, M.Kom."); await apg.fill("#semester", "Ganjil 2026/2027")
             await apg.click("main form button[type=submit]"); await apg.wait_for_load_state("networkidle")
             t = await text(apg)
-            return f"Tersimpan, diarahkan ke halaman detail ({apg.url.replace(BASE, '')})", ("Mata kuliah dibuat" in t and "Pemrograman Web Lanjut" in t), apg
-        await record("BB-10", "Kelola mata kuliah", "Buka mata kuliah baru dengan dosen pengampu", "TRPL-309 Pemrograman Web Lanjut", "Mata kuliah tersimpan", bb10)
+            return f"Tersimpan, diarahkan ke halaman detail ({apg.url.replace(BASE, '')})", ("Kelas dibuat" in t and "Pemrograman Web Lanjut" in t), apg
+        await record("BB-10", "Kelola kelas", "Buka kelas baru dengan dosen pengampu", "TRPL-309 Pemrograman Web Lanjut", "Kelas tersimpan", bb10)
 
         async def bb11():
             await apg.goto(BASE + "/admin/courses/create")
@@ -162,7 +162,7 @@ async def main():
             await apg.click("main form button[type=submit]"); await apg.wait_for_load_state("networkidle")
             err = await apg.inner_text(".input-error")
             return f"Ditolak, pesan: \"{err.strip()}\"", ("Kode sudah digunakan" in err), apg
-        await record("BB-11", "Kelola mata kuliah", "Buka mata kuliah dengan kode yang sudah ada", "Kode TRPL-305", "Ditolak, kode sudah digunakan", bb11)
+        await record("BB-11", "Kelola kelas", "Buka kelas dengan kode yang sudah ada", "Kode TRPL-305", "Ditolak, kode sudah digunakan", bb11)
 
         async def bb12():
             await apg.goto(BASE + "/admin/courses")
@@ -172,13 +172,13 @@ async def main():
             await apg.click("text=Daftarkan yang dipilih"); await apg.wait_for_load_state("networkidle")
             t = await text(apg)
             return "Pesan \"2 mahasiswa didaftarkan.\", keduanya tampil di daftar peserta", ("2 mahasiswa didaftarkan" in t), apg
-        await record("BB-12", "Kelola mata kuliah", "Daftarkan dua mahasiswa ke mata kuliah", "Alice dan Bob ke TRPL-309", "Mahasiswa tercatat sebagai peserta", bb12)
+        await record("BB-12", "Kelola kelas", "Daftarkan dua mahasiswa ke kelas", "Alice dan Bob ke TRPL-309", "Mahasiswa tercatat sebagai peserta", bb12)
 
         async def bb13():
             await apg.click("text=Daftarkan yang dipilih"); await apg.wait_for_load_state("networkidle")
             t = await text(apg)
             return "Ditolak, pesan: \"Pilih minimal satu mahasiswa.\"", ("Pilih minimal satu mahasiswa" in t), apg
-        await record("BB-13", "Kelola mata kuliah", "Daftarkan tanpa memilih mahasiswa", "Tidak ada yang dicentang", "Ditolak dengan pesan", bb13)
+        await record("BB-13", "Kelola kelas", "Daftarkan tanpa memilih mahasiswa", "Tidak ada yang dicentang", "Ditolak dengan pesan", bb13)
 
         # ------------------------------------------------ Dosen
         dosen = await new_ctx(); dpg = await login(dosen, "supervisor@example.com")
@@ -259,7 +259,7 @@ async def main():
         async def bb22():
             r = await dpg.goto(BASE + "/dosen/courses/3")
             return f"HTTP {r.status}, halaman \"Akses ditolak\"", (r.status == 403), dpg
-        await record("BB-22", "Hak akses", "Dosen membuka mata kuliah milik dosen lain", "TRPL-407 (diampu dosen2)", "Akses ditolak (403)", bb22)
+        await record("BB-22", "Hak akses", "Dosen membuka kelas milik dosen lain", "TRPL-407 (diampu dosen2)", "Akses ditolak (403)", bb22)
 
         # ------------------------------------------------ Mahasiswa & proctoring
         alice = await new_ctx(); spg = await login(alice, "alice@example.com")
@@ -281,7 +281,7 @@ async def main():
         await record("BB-24", "Hak akses", "Mahasiswa bukan peserta membuka ujian melalui URL", "Eve, UTS Basis Data", "Akses ditolak (403)", bb24)
 
         async def bb25():
-            await spg.goto(BASE + "/student/exams/1/consent"); await spg.wait_for_timeout(1500)
+            await spg.goto(BASE + "/student/exams/1/consent"); await spg.wait_for_selector("text=Kamera dan deteksi wajah siap", timeout=60000)
             before = await spg.is_disabled("#start-btn")
             await spg.check("#consent-checkbox")
             after = await spg.is_disabled("#start-btn")
@@ -305,7 +305,7 @@ async def main():
 
         async def bb28():
             c = await new_ctx(); pg = await login(c, "bob@example.com")
-            await pg.goto(BASE + "/student/exams/1/consent"); await pg.wait_for_timeout(1500); await pg.check("#consent-checkbox")
+            await pg.goto(BASE + "/student/exams/1/consent"); await pg.wait_for_selector("text=Kamera dan deteksi wajah siap", timeout=60000); await pg.check("#consent-checkbox")
             block = lambda r: r.abort()
             await c.route("**cdn.jsdelivr.net/**", block)  # percobaan pertama: MediaPipe gagal dimuat
             await pg.click("#start-btn"); await pg.wait_for_selector("#camera-retry-btn", state="visible", timeout=60000)
@@ -371,7 +371,7 @@ async def main():
             d = await dl.value
             path = await d.path(); content = open(path, encoding="utf-8").read()
             return f"Berkas \"{d.suggested_filename}\" terunduh dan memuat baris Alice ({'ada' if '202304001' in content else 'tidak ada'})", ("202304001" in content), dpg
-        await record("BB-34", "Rekap nilai", "Dosen mengunduh rekap nilai mata kuliah", "Algoritma dan Pemrograman", "Berkas CSV berisi nilai mahasiswa", bb34)
+        await record("BB-34", "Rekap nilai", "Dosen mengunduh rekap nilai kelas", "Algoritma dan Pemrograman", "Berkas CSV berisi nilai mahasiswa", bb34)
 
         # ------------------------------------------------ Akses penuh admin
         async def bb35():
@@ -403,6 +403,21 @@ async def main():
             r = await apg.goto(BASE + "/student/exams")
             return f"HTTP {r.status}, halaman \"Akses ditolak\"", (r.status == 403), apg
         await record("BB-38", "Hak akses", "Admin membuka halaman pengerjaan ujian mahasiswa", "/student/exams", "Akses ditolak (403)", bb38)
+
+        async def bb39():
+            c = await new_ctx(); pg = await login(c, "charlie@example.com")
+            block = lambda r: r.abort()
+            await c.route("**cdn.jsdelivr.net/**", block)
+            await pg.goto(BASE + "/student/exams/1/consent"); await pg.check("#consent-checkbox")
+            await pg.wait_for_selector("#camera-recheck-btn", state="visible", timeout=60000)
+            locked = await pg.is_disabled("#start-btn")
+            await pg.screenshot(path=f"{SHOTS}/BB-39a_gagal.png", full_page=True)
+            await c.unroute("**cdn.jsdelivr.net/**", block)
+            await pg.click("#camera-recheck-btn"); await pg.wait_for_selector("text=Kamera dan deteksi wajah siap", timeout=60000)
+            ready = not await pg.is_disabled("#start-btn")
+            await pg.goto(BASE + "/student/exams"); belum = "Mulai" in await text(pg) and "Lanjutkan" not in await text(pg)
+            return f"Saat gagal tombol nonaktif ({locked}); setelah Periksa lagi tombol aktif ({ready}); sesi belum dibuat ({belum})", (locked and ready and belum), pg
+        await record("BB-39", "Kerjakan ujian", "MediaPipe gagal dimuat pada halaman persetujuan", "MediaPipe diblokir lalu dibuka", "Ujian belum dapat dimulai dan waktu belum berjalan sampai pemeriksaan berhasil", bb39)
 
         await browser.close()
     json.dump(results, open("/tmp/bb/results.json", "w"), ensure_ascii=False, indent=1)

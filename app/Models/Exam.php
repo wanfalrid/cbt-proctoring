@@ -60,8 +60,8 @@ class Exam extends Model
     }
 
     /**
-     * Ujian yang boleh dilihat mahasiswa: ujian umum (tanpa mata kuliah)
-     * atau ujian dari mata kuliah yang diikutinya.
+     * Ujian yang boleh dilihat mahasiswa: ujian umum (tanpa kelas)
+     * atau ujian dari kelas yang diikutinya.
      */
     public function scopeVisibleTo($query, User $user)
     {

@@ -1,5 +1,5 @@
 <x-app-layout :title="$course->name">
-    <x-page-header :title="$course->name" :subtitle="$course->description" :back="route('student.courses.index')" back-label="Mata kuliah">
+    <x-page-header :title="$course->name" :subtitle="$course->description" :back="route('student.courses.index')" back-label="Kelas">
         <x-slot:eyebrow>{{ $course->code }}, {{ $course->lecturer?->name ?? 'Dosen belum ditetapkan' }}</x-slot:eyebrow>
     </x-page-header>
 
@@ -7,7 +7,7 @@
         <section class="card self-start">
             <div class="card-header"><h2 class="section-title">Materi <span class="font-normal text-faint tabular-nums">{{ $course->materials->count() }}</span></h2></div>
             @if ($course->materials->isEmpty())
-                <x-empty-state icon="file" title="Belum ada materi" text="Dosen belum mengunggah materi untuk mata kuliah ini." />
+                <x-empty-state icon="file" title="Belum ada materi" text="Dosen belum mengunggah materi untuk kelas ini." />
             @else
                 <ul class="divide-y divide-line">
                     @foreach ($course->materials as $m)

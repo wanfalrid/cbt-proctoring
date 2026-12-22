@@ -1,10 +1,10 @@
 <x-app-layout title="Beranda dosen">
-    <x-page-header title="Selamat datang, {{ \Illuminate\Support\Str::before(auth()->user()->name, ',') }}" subtitle="Pantau ujian yang sedang berlangsung dan kelola mata kuliah yang Anda ampu.">
+    <x-page-header title="Selamat datang, {{ \Illuminate\Support\Str::before(auth()->user()->name, ',') }}" subtitle="Pantau ujian yang sedang berlangsung dan kelola kelas yang Anda ampu.">
         <a href="{{ route('supervisor.exams.create') }}" class="btn btn-primary"><x-icon name="plus" :size="16" /> Buat ujian</a>
     </x-page-header>
 
     <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <x-stat label="Mata kuliah diampu" :value="$stats['courses']" :hint="$stats['students'].' mahasiswa terdaftar'" />
+        <x-stat label="Kelas diampu" :value="$stats['courses']" :hint="$stats['students'].' mahasiswa terdaftar'" />
         <x-stat label="Ujian dibuat" :value="$stats['total_exams']" />
         <x-stat label="Sesi berlangsung" :value="$stats['active_sessions']" tone="accent" />
         <x-stat label="Ditandai hari ini" :value="$stats['flagged_today']" :tone="$stats['flagged_today'] ? 'danger' : 'default'" hint="Skor pelanggaran mencapai batas" />
@@ -41,11 +41,11 @@
     <div class="mt-8 grid gap-6 xl:grid-cols-2">
         <section class="card">
             <div class="card-header">
-                <h2 class="section-title">Mata kuliah Anda</h2>
+                <h2 class="section-title">Kelas Anda</h2>
                 <a href="{{ route('lecturer.courses.index') }}" class="text-sm link">Lihat semua</a>
             </div>
             @if ($courses->isEmpty())
-                <x-empty-state icon="book" title="Belum ada mata kuliah" text="Admin akademik akan menetapkan Anda sebagai dosen pengampu." />
+                <x-empty-state icon="book" title="Belum ada kelas" text="Admin akademik akan menetapkan Anda sebagai dosen pengampu." />
             @else
                 <ul class="divide-y divide-line">
                     @foreach ($courses as $c)
@@ -74,7 +74,7 @@
                 <a href="{{ route('supervisor.exams.index') }}" class="text-sm link">Kelola ujian</a>
             </div>
             @if ($exams->isEmpty())
-                <x-empty-state icon="clipboard" title="Belum ada ujian" text="Buat ujian pilihan ganda dan hubungkan ke salah satu mata kuliah Anda.">
+                <x-empty-state icon="clipboard" title="Belum ada ujian" text="Buat ujian pilihan ganda dan hubungkan ke salah satu kelas Anda.">
                     <a href="{{ route('supervisor.exams.create') }}" class="btn btn-primary">Buat ujian</a>
                 </x-empty-state>
             @else

@@ -1,8 +1,8 @@
 @php $editing = $course->exists; @endphp
-<x-app-layout :title="$editing ? 'Ubah mata kuliah' : 'Buka mata kuliah'">
-    <x-page-header :title="$editing ? 'Ubah mata kuliah' : 'Buka mata kuliah'"
+<x-app-layout :title="$editing ? 'Ubah kelas' : 'Buka kelas'">
+    <x-page-header :title="$editing ? 'Ubah kelas' : 'Buka kelas'"
                    :back="$editing ? route('admin.courses.show', $course) : route('admin.courses.index')"
-                   :back-label="$editing ? $course->name : 'Mata kuliah'" />
+                   :back-label="$editing ? $course->name : 'Kelas'" />
 
     <form method="POST" action="{{ $editing ? route('admin.courses.update', $course) : route('admin.courses.store') }}" class="card max-w-2xl">
         @csrf
@@ -12,7 +12,7 @@
                 <x-field label="Kode" name="code" required>
                     <x-text-input id="code" name="code" :value="old('code', $course->code)" required placeholder="TRPL-305" />
                 </x-field>
-                <x-field label="Nama mata kuliah" name="name" required>
+                <x-field label="Nama kelas" name="name" required>
                     <x-text-input id="name" name="name" :value="old('name', $course->name)" required />
                 </x-field>
             </div>
@@ -36,12 +36,12 @@
         <div class="flex items-center justify-between gap-2 border-t border-line px-5 py-4">
             <div>
                 @if ($editing)
-                    <x-confirm-delete :action="route('admin.courses.destroy', $course)" message="Hapus mata kuliah ini? Materi ikut terhapus, ujian akan menjadi ujian umum." label="Hapus mata kuliah" />
+                    <x-confirm-delete :action="route('admin.courses.destroy', $course)" message="Hapus kelas ini? Materi ikut terhapus, ujian akan menjadi ujian umum." label="Hapus kelas" />
                 @endif
             </div>
             <div class="flex gap-2">
                 <a href="{{ $editing ? route('admin.courses.show', $course) : route('admin.courses.index') }}" class="btn btn-ghost">Batal</a>
-                <button type="submit" class="btn btn-primary">{{ $editing ? 'Simpan perubahan' : 'Buka mata kuliah' }}</button>
+                <button type="submit" class="btn btn-primary">{{ $editing ? 'Simpan perubahan' : 'Buka kelas' }}</button>
             </div>
         </div>
     </form>

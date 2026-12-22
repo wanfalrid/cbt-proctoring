@@ -1,9 +1,9 @@
-<x-app-layout title="Mata kuliah">
-    <x-page-header title="Mata kuliah yang Anda ampu" subtitle="Unggah materi, susun ujian, dan lihat rekap nilai per kelas." />
+<x-app-layout title="Kelas">
+    <x-page-header title="Kelas yang Anda ampu" subtitle="Unggah materi, susun ujian, dan lihat rekap nilai per kelas." />
 
     @if ($courses->isEmpty())
         <div class="card">
-            <x-empty-state icon="book" title="Belum ada mata kuliah" text="Admin akademik belum menetapkan Anda sebagai dosen pengampu mata kuliah mana pun." />
+            <x-empty-state icon="book" title="Belum ada kelas" text="Admin akademik belum menetapkan Anda sebagai dosen pengampu kelas mana pun." />
         </div>
     @else
         <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

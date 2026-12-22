@@ -86,7 +86,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Mata kuliah yang diampu (untuk dosen).
+     * Kelas yang diampu (untuk dosen).
      */
     public function taughtCourses(): HasMany
     {
@@ -94,7 +94,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Mata kuliah yang boleh dikelola: semua untuk admin, yang diampu untuk dosen.
+     * Kelas yang boleh dikelola: semua untuk admin, yang diampu untuk dosen.
      */
     public function manageableCourses(): Builder
     {
@@ -120,7 +120,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Mata kuliah yang diikuti (untuk mahasiswa).
+     * Kelas yang diikuti (untuk mahasiswa).
      */
     public function enrolledCourses(): BelongsToMany
     {

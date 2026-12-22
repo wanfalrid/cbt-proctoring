@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Mata kuliah (kelas) pada LMS.
+ * Kelas pada LMS.
  */
 class Course extends Model
 {

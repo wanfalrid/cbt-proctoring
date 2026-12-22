@@ -31,6 +31,7 @@ class ProctoringModule {
             faceMissingTimeout: 2000, // ms before flagging face missing
             lookAwayTimeout: 2000, // ms before flagging look away
             lookDownTimeout: 3000, // ms before flagging look down
+            multiFaceResetDelay: 1000, // ms tanpa wajah ganda sebelum episode dianggap selesai
 
             // Jeda sebelum blur dicatat, untuk menunggu apakah halaman ikut
             // tersembunyi (pindah tab) sehingga cukup dicatat sebagai tab_switch
@@ -70,6 +71,8 @@ class ProctoringModule {
             faceMissingEventSent: false,
             lookAwayEventSent: false,
             lookDownEventSent: false,
+            multiFaceEventSent: false,
+            lastMultiFaceTime: 0,
             connectionOnline: true,
 
             // Browser monitor: satu episode meninggalkan halaman ujian
@@ -126,28 +129,7 @@ class ProctoringModule {
             // yaitu ketika kamera siap dan soal terbuka.
             this.setupBrowserEventListeners();
 
-            // Percobaan ulang: lepaskan kamera dari percobaan sebelumnya
-            this.releaseCamera();
-
-            // Request webcam access
-            const stream = await navigator.mediaDevices.getUserMedia({
-                video: {
-                    width: { ideal: 640 },
-                    height: { ideal: 480 },
-                    facingMode: "user",
-                },
-                audio: false,
-            });
-
-            this.video.srcObject = stream;
-            await this.video.play();
-
-            // Wait for video metadata to be fully loaded and have non-zero dimensions
-            if (this.video.readyState < 2 || this.video.videoWidth === 0) {
-                await new Promise((resolve) => {
-                    this.video.addEventListener("loadeddata", resolve, { once: true });
-                });
-            }
+            await this.openCamera();
 
             // Initialize MediaPipe Face Detection
             await this.initializeFaceDetector();
@@ -167,6 +149,53 @@ class ProctoringModule {
             });
 
             return false;
+        }
+    }
+
+    /**
+     * Pemeriksaan sebelum ujian: kamera dan model MediaPipe harus siap.
+     * Dipakai halaman persetujuan; tidak mengirim apa pun ke server.
+     */
+    async checkReadiness(video) {
+        this.video = video;
+        try {
+            await this.openCamera();
+        } catch (error) {
+            this.releaseCamera();
+            return { ready: false, reason: "camera", error };
+        }
+        try {
+            await this.initializeFaceDetector();
+        } catch (error) {
+            return { ready: false, reason: "detector", error };
+        }
+        return { ready: true };
+    }
+
+    /**
+     * Buka kamera dan tunggu sampai gambar tersedia.
+     */
+    async openCamera() {
+        // Percobaan ulang: lepaskan kamera dari percobaan sebelumnya
+        this.releaseCamera();
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+                width: { ideal: 640 },
+                height: { ideal: 480 },
+                facingMode: "user",
+            },
+            audio: false,
+        });
+
+        this.video.srcObject = stream;
+        await this.video.play();
+
+        // Wait for video metadata to be fully loaded and have non-zero dimensions
+        if (this.video.readyState < 2 || this.video.videoWidth === 0) {
+            await new Promise((resolve) => {
+                this.video.addEventListener("loadeddata", resolve, { once: true });
+            });
         }
     }
 
@@ -501,15 +530,26 @@ class ProctoringModule {
         // Check multiple faces (high risk)
         if (this.state.multiFace) {
             status = "high_risk";
-            this.state.currentScore += this.config.scores.multiFace;
-            this.sendEvent(
-                "multi_face",
-                "critical",
-                {
-                    face_count: this.state.faceCount,
-                },
-                true,
-            ); // Capture snapshot
+            this.state.lastMultiFaceTime = now;
+            if (!this.state.multiFaceEventSent) {
+                this.state.multiFaceEventSent = true;
+                this.state.currentScore += this.config.scores.multiFace;
+                this.sendEvent(
+                    "multi_face",
+                    "critical",
+                    {
+                        face_count: this.state.faceCount,
+                    },
+                    true,
+                ); // Capture snapshot
+            }
+        } else if (
+            this.state.multiFaceEventSent &&
+            now - this.state.lastMultiFaceTime >= this.config.multiFaceResetDelay
+        ) {
+            // Episode selesai: wajah ganda tidak terlihat selama jeda penuh,
+            // sehingga deteksi yang hilang sesaat tidak dihitung kejadian baru
+            this.state.multiFaceEventSent = false;
         }
 
         // Check looking away (yaw)

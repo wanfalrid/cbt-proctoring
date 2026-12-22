@@ -52,9 +52,10 @@
                     <div class="pointer-events-none absolute inset-[18%_26%] rounded-[50%] border-2 border-dashed border-white/50"></div>
                 </div>
                 <p id="camera-status" class="mt-3 flex items-center gap-2 text-sm text-muted" aria-live="polite">
-                    <span id="camera-dot" class="size-2 rounded-full bg-faint"></span>
-                    <span id="camera-text">Meminta izin kamera...</span>
+                    <span id="camera-dot" class="size-2 shrink-0 rounded-full bg-faint"></span>
+                    <span id="camera-text">Memeriksa kamera dan deteksi wajah...</span>
                 </p>
+                <button type="button" id="camera-recheck-btn" class="btn btn-secondary btn-sm mt-3" hidden>Periksa lagi</button>
                 <p class="mt-1 text-[13px] text-faint">Posisikan wajah di dalam garis oval dengan pencahayaan cukup.</p>
 
                 <form id="consent-form" action="{{ route('student.exams.start', $exam) }}" method="POST" class="mt-5 border-t border-line pt-5">
@@ -65,44 +66,13 @@
                         <span>Saya sudah membaca aturan di samping dan setuju wajah saya dianalisis selama ujian.</span>
                     </label>
                     <button type="submit" id="start-btn" class="btn btn-primary mt-5 w-full py-2.5" disabled>Mulai ujian</button>
-                    <p class="mt-2 text-center text-[13px] text-faint">Waktu mulai berjalan saat tombol ditekan.</p>
+                    <p class="mt-2 text-center text-[13px] text-faint">Waktu ujian belum berjalan. Waktu dimulai saat tombol ditekan.</p>
                 </form>
             </div>
         </aside>
     </div>
 
     @push('scripts')
-    <script>
-        (() => {
-            const video = document.getElementById('camera-test');
-            const dot = document.getElementById('camera-dot');
-            const text = document.getElementById('camera-text');
-            const box = document.getElementById('consent-checkbox');
-            const btn = document.getElementById('start-btn');
-            const granted = document.getElementById('camera-granted');
-            let ok = false;
-
-            const update = () => { btn.disabled = !(ok && box.checked); };
-            box.addEventListener('change', update);
-
-            navigator.mediaDevices?.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false })
-                .then((stream) => {
-                    video.srcObject = stream;
-                    ok = true;
-                    granted.value = '1';
-                    dot.className = 'size-2 rounded-full bg-success';
-                    text.textContent = 'Kamera aktif';
-                    text.className = 'text-success font-medium';
-                    update();
-                })
-                .catch(() => {
-                    dot.className = 'size-2 rounded-full bg-danger';
-                    text.textContent = 'Akses kamera ditolak. Izinkan kamera di pengaturan browser, lalu muat ulang halaman.';
-                    text.className = 'text-danger';
-                });
-
-            window.addEventListener('beforeunload', () => video.srcObject?.getTracks().forEach((t) => t.stop()));
-        })();
-    </script>
+    @vite(['resources/js/proctoring.js', 'resources/js/consent.js'])
     @endpush
 </x-app-layout>

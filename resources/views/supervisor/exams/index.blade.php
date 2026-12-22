@@ -5,7 +5,7 @@
 
     @if ($courses->isNotEmpty())
         <form method="GET" class="mb-4 flex items-center gap-2">
-            <label for="course" class="text-sm text-muted">Mata kuliah</label>
+            <label for="course" class="text-sm text-muted">Kelas</label>
             <select id="course" name="course" class="input w-auto py-1.5 text-sm" onchange="this.form.submit()">
                 <option value="">Semua</option>
                 @foreach ($courses as $c)

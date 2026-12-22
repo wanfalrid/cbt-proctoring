@@ -1,5 +1,5 @@
 <x-app-layout :title="$course->name">
-    <x-page-header :title="$course->name" :subtitle="$course->description" :back="auth()->user()->isAdmin() ? route('admin.courses.show', $course) : route('lecturer.courses.index')" :back-label="auth()->user()->isAdmin() ? 'Detail mata kuliah' : 'Mata kuliah'">
+    <x-page-header :title="$course->name" :subtitle="$course->description" :back="auth()->user()->isAdmin() ? route('admin.courses.show', $course) : route('lecturer.courses.index')" :back-label="auth()->user()->isAdmin() ? 'Detail kelas' : 'Kelas'">
         <x-slot:eyebrow>{{ $course->code }}@if($course->semester), {{ $course->semester }}@endif</x-slot:eyebrow>
         <a href="{{ route('supervisor.exams.create', ['course' => $course->id]) }}" class="btn btn-primary"><x-icon name="plus" :size="16" /> Buat ujian</a>
     </x-page-header>
@@ -12,7 +12,7 @@
             'nilai' => ['Rekap nilai', null],
         ];
     @endphp
-    <nav class="mb-6 flex gap-6 overflow-x-auto border-b border-line" aria-label="Bagian mata kuliah">
+    <nav class="mb-6 flex gap-6 overflow-x-auto border-b border-line" aria-label="Bagian kelas">
         @foreach ($tabs as $key => [$label, $count])
             <a href="{{ route('lecturer.courses.show', [$course, 'tab' => $key]) }}" @class(['tab', 'is-active' => $tab === $key])>
                 {{ $label }} @if(! is_null($count))<span class="ml-1 tabular-nums text-faint">{{ $count }}</span>@endif
@@ -79,7 +79,7 @@
     @elseif ($tab === 'ujian')
         <section class="card">
             @if ($exams->isEmpty())
-                <x-empty-state icon="clipboard" title="Belum ada ujian di mata kuliah ini" text="Ujian yang dibuat di sini hanya bisa dikerjakan mahasiswa peserta mata kuliah.">
+                <x-empty-state icon="clipboard" title="Belum ada ujian di kelas ini" text="Ujian yang dibuat di sini hanya bisa dikerjakan mahasiswa peserta kelas.">
                     <a href="{{ route('supervisor.exams.create', ['course' => $course->id]) }}" class="btn btn-primary">Buat ujian</a>
                 </x-empty-state>
             @else
@@ -106,7 +106,7 @@
     @elseif ($tab === 'mahasiswa')
         <section class="card">
             @if ($course->students->isEmpty())
-                <x-empty-state icon="users" title="Belum ada mahasiswa" text="Peserta mata kuliah didaftarkan oleh admin akademik." />
+                <x-empty-state icon="users" title="Belum ada mahasiswa" text="Peserta kelas didaftarkan oleh admin akademik." />
             @else
                 <div class="overflow-x-auto">
                     <table class="table">
@@ -138,7 +138,7 @@
                 @endif
             </div>
             @if ($exams->isEmpty() || $course->students->isEmpty())
-                <x-empty-state icon="chart" title="Rekap belum tersedia" text="Rekap muncul setelah mata kuliah memiliki ujian dan peserta." />
+                <x-empty-state icon="chart" title="Rekap belum tersedia" text="Rekap muncul setelah kelas memiliki ujian dan peserta." />
             @else
                 <div class="overflow-x-auto">
                     <table class="table">

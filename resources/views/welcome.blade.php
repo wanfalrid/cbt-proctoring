@@ -74,7 +74,7 @@
                 <div>
                     <x-icon name="user" :size="22" class="text-accent" />
                     <h3 class="mt-3 font-semibold">Mahasiswa</h3>
-                    <p class="mt-1.5 text-sm text-muted">Melihat mata kuliah yang diikuti, mengunduh materi, mengerjakan ujian, dan memantau nilai.</p>
+                    <p class="mt-1.5 text-sm text-muted">Melihat kelas yang diikuti, mengunduh materi, mengerjakan ujian, dan memantau nilai.</p>
                 </div>
                 <div>
                     <x-icon name="book" :size="22" class="text-accent" />
@@ -84,7 +84,7 @@
                 <div>
                     <x-icon name="settings" :size="22" class="text-accent" />
                     <h3 class="mt-3 font-semibold">Admin akademik</h3>
-                    <p class="mt-1.5 text-sm text-muted">Mengelola akun pengguna, membuka mata kuliah, menetapkan dosen pengampu, dan mendaftarkan mahasiswa. Admin juga dapat mengelola materi, ujian, laporan, dan nilai di semua mata kuliah.</p>
+                    <p class="mt-1.5 text-sm text-muted">Mengelola akun pengguna, membuka kelas, menetapkan dosen pengampu, dan mendaftarkan mahasiswa. Admin juga dapat mengelola materi, ujian, laporan, dan nilai di semua kelas.</p>
                 </div>
             </div>
         </section>

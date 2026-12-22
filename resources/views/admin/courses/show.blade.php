@@ -1,5 +1,5 @@
 <x-app-layout :title="$course->name">
-    <x-page-header :title="$course->name" :back="route('admin.courses.index')" back-label="Mata kuliah"
+    <x-page-header :title="$course->name" :back="route('admin.courses.index')" back-label="Kelas"
                    :subtitle="$course->description">
         <x-slot:eyebrow>{{ $course->code }}@if($course->semester), {{ $course->semester }}@endif</x-slot:eyebrow>
         <a href="{{ route('admin.courses.edit', $course) }}" class="btn btn-secondary"><x-icon name="edit" :size="16" /> Ubah</a>
@@ -15,7 +15,7 @@
 
     <div class="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <section class="card">
-            <div class="card-header"><h2 class="section-title">Peserta mata kuliah</h2></div>
+            <div class="card-header"><h2 class="section-title">Peserta kelas</h2></div>
             @if ($course->students->isEmpty())
                 <x-empty-state icon="users" title="Belum ada peserta" text="Pilih mahasiswa di panel samping untuk mendaftarkan mereka." />
             @else
@@ -26,7 +26,7 @@
                                 <div class="text-sm font-medium">{{ $s->name }}</div>
                                 <div class="text-[13px] tabular-nums text-muted">{{ $s->student_id ?? $s->email }}</div>
                             </div>
-                            <x-confirm-delete :action="route('admin.courses.unenroll', [$course, $s])" :message="'Keluarkan '.$s->name.' dari mata kuliah ini?'" label="Keluarkan" />
+                            <x-confirm-delete :action="route('admin.courses.unenroll', [$course, $s])" :message="'Keluarkan '.$s->name.' dari kelas ini?'" label="Keluarkan" />
                         </li>
                     @endforeach
                 </ul>
@@ -36,7 +36,7 @@
         <section class="card self-start" x-data="{ q: '' }">
             <div class="card-header"><h2 class="section-title">Daftarkan mahasiswa</h2></div>
             @if ($availableStudents->isEmpty())
-                <p class="card-body text-sm text-muted">Semua mahasiswa sudah terdaftar di mata kuliah ini.</p>
+                <p class="card-body text-sm text-muted">Semua mahasiswa sudah terdaftar di kelas ini.</p>
             @else
                 <form method="POST" action="{{ route('admin.courses.enroll', $course) }}">
                     @csrf

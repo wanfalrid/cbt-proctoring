@@ -57,6 +57,7 @@ Three roles stored in `pengguna.role` (string): `admin`, `supervisor` (shown as 
 
 - Light academic theme. Tokens and component classes (`.card`, `.btn-*`, `.input`, `.table`, `.badge-*`, `.nav-item`) live in `resources/css/app.css` (`@theme`). Fonts are self-hosted via `@fontsource-variable/public-sans` and `source-serif-4` (no Google Fonts).
 - App shell: `resources/views/layouts/app.blade.php` + `layouts/partials/sidebar.blade.php` (menu per role). Reusable Blade components in `resources/views/components` (`x-page-header`, `x-stat`, `x-badge`, `x-icon`, `x-field`, `x-empty-state`, `x-session-status`, `x-exam-availability`, `x-confirm-delete`).
+- A course is always called "kelas" in the UI (never "mata kuliah").
 - UI language is Indonesian; default locale `id` with translations in `lang/id`, timezone `Asia/Jakarta`.
 - `student/exams/take.blade.php` has a DOM contract used by `exam.js` and `proctoring.js` (ids, `.question-card`, `.question-nav-btn`, `.status-indicator`, `window.examConfig`); `LmsTest::test_exam_page_keeps_dom_contract_for_proctoring_scripts` guards it.
 
@@ -80,6 +81,14 @@ Violation scoring deltas are defined in `ProctoringEvent::SCORE_DELTAS`. The ses
 
 One "leaving the exam" episode records exactly one event: `tab_switch` when the page becomes hidden, otherwise `window_blur` if focus stays lost for `blurConfirmDelay` (500 ms) while the page is still visible. The episode ends when the page is visible and focused again. Listeners are registered once before camera init, but events are only recorded while `state.isRunning` is true (after `start()`), so fixing camera permissions on the locked screen is never penalised. Guarded by `tests/js/browser-monitor.test.mjs`.
 
+### Visual rules
+
+`look_away`, `look_down`, `face_missing` and `multi_face` each record one event per episode. A `multi_face` episode ends only after `multiFaceResetDelay` (1000 ms) without a second face, so detector flicker does not create new events. Guarded by `tests/js/visual-rules.test.mjs`.
+
+### Readiness check on the consent page
+
+`consent.js` calls `ProctoringModule.checkReadiness()` (camera + MediaPipe model) before "Mulai ujian" is enabled, so problems are solved before `started_at` exists. The camera gate below is the second line of defence.
+
 ### Camera gate
 
 `take.blade.php` renders `#camera-gate` over an `inert` `#exam-main`. `exam.js` loops `proctoring.initialize()` until the camera and the MediaPipe model are really loaded; each failure logs `camera_error` and shows "Coba lagi". The timer keeps running because the server counts from `started_at`. Covered by BB-28 in `tests/blackbox/blackbox.py`.
@@ -97,10 +106,11 @@ When connectivity drops, `proctoring.js` queues logs and events locally, then ba
 
 ### Frontend build
 
-Vite compiles four entry points (see `vite.config.js`):
+Vite compiles five entry points (see `vite.config.js`):
 - `resources/js/app.js` — Bootstrap + Alpine.js global setup
 - `resources/js/proctoring.js` — MediaPipe AI module (loaded only on exam pages)
 - `resources/js/exam.js` — Exam interface logic
+- `resources/js/consent.js` — Camera and detector check on the consent page
 - `resources/css/app.css` — Tailwind CSS
 
 ### Database

@@ -41,7 +41,7 @@ class CourseController extends Controller
         $course = Course::create($this->validated($request));
 
         return redirect()->route('admin.courses.show', $course)
-            ->with('success', 'Mata kuliah dibuat. Sekarang daftarkan mahasiswanya.');
+            ->with('success', 'Kelas dibuat. Sekarang daftarkan mahasiswanya.');
     }
 
     public function show(Course $course): View
@@ -68,14 +68,14 @@ class CourseController extends Controller
     {
         $course->update($this->validated($request, $course));
 
-        return redirect()->route('admin.courses.show', $course)->with('success', 'Mata kuliah diperbarui.');
+        return redirect()->route('admin.courses.show', $course)->with('success', 'Kelas diperbarui.');
     }
 
     public function destroy(Course $course): RedirectResponse
     {
         $course->delete();
 
-        return redirect()->route('admin.courses.index')->with('success', 'Mata kuliah dihapus.');
+        return redirect()->route('admin.courses.index')->with('success', 'Kelas dihapus.');
     }
 
     public function enroll(Request $request, Course $course): RedirectResponse
@@ -94,7 +94,7 @@ class CourseController extends Controller
     {
         $course->students()->detach($user->id);
 
-        return back()->with('success', "{$user->name} dikeluarkan dari mata kuliah.");
+        return back()->with('success', "{$user->name} dikeluarkan dari kelas.");
     }
 
     private function lecturers()
@@ -112,7 +112,7 @@ class CourseController extends Controller
             'lecturer_id' => ['nullable', Rule::exists('pengguna', 'id')->where('role', 'supervisor')],
         ], [], [
             'code' => 'kode',
-            'name' => 'nama mata kuliah',
+            'name' => 'nama kelas',
             'lecturer_id' => 'dosen pengampu',
         ]);
     }

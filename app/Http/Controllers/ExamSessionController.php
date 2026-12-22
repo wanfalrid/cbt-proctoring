@@ -45,7 +45,7 @@ class ExamSessionController extends Controller
     public function showConsent(Exam $exam): View|RedirectResponse
     {
         if (! $this->canSee($exam)) {
-            abort(403, 'Ujian ini bukan untuk mata kuliah yang Anda ikuti.');
+            abort(403, 'Ujian ini bukan untuk kelas yang Anda ikuti.');
         }
         if (! $exam->isAvailable()) {
             return redirect()
@@ -74,7 +74,7 @@ class ExamSessionController extends Controller
     public function start(Request $request, Exam $exam): RedirectResponse
     {
         if (! $this->canSee($exam)) {
-            abort(403, 'Ujian ini bukan untuk mata kuliah yang Anda ikuti.');
+            abort(403, 'Ujian ini bukan untuk kelas yang Anda ikuti.');
         }
         if (! $exam->isAvailable()) {
             return redirect()

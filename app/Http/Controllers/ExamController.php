@@ -19,7 +19,7 @@ use Illuminate\View\View;
 class ExamController extends Controller
 {
     private const ATTRIBUTES = [
-        'course_id' => 'mata kuliah',
+        'course_id' => 'kelas',
         'title' => 'judul ujian',
         'description' => 'deskripsi',
         'duration_minutes' => 'durasi',
@@ -225,7 +225,7 @@ class ExamController extends Controller
     }
 
     /**
-     * Dosen hanya boleh memilih mata kuliah yang diampu; admin boleh semua.
+     * Dosen hanya boleh memilih kelas yang diampu; admin boleh semua.
      */
     private function courseRule(): Exists
     {
@@ -235,7 +235,7 @@ class ExamController extends Controller
     }
 
     /**
-     * Ujian yang dibuat admin untuk suatu mata kuliah menjadi milik dosen
+     * Ujian yang dibuat admin untuk suatu kelas menjadi milik dosen
      * pengampunya, agar dosen tetap dapat mengelola dan meninjaunya.
      */
     private function ownerFor(int|string|null $courseId): int

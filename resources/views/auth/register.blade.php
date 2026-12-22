@@ -1,6 +1,6 @@
 <x-guest-layout title="Daftar">
     <h1 class="page-title">Buat akun mahasiswa</h1>
-    <p class="mt-2 text-muted">Setelah mendaftar, minta dosen atau admin memasukkan Anda ke mata kuliah.</p>
+    <p class="mt-2 text-muted">Setelah mendaftar, minta dosen atau admin memasukkan Anda ke kelas.</p>
 
     <form method="POST" action="{{ route('register') }}" class="mt-8 space-y-5">
         @csrf

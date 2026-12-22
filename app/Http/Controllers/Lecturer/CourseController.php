@@ -95,6 +95,6 @@ class CourseController extends Controller
 
     private function authorizeCourse(Course $course): void
     {
-        abort_unless(Auth::user()->canManageCourse($course), 403, 'Anda bukan dosen pengampu mata kuliah ini.');
+        abort_unless(Auth::user()->canManageCourse($course), 403, 'Anda bukan dosen pengampu kelas ini.');
     }
 }

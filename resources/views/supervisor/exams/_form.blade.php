@@ -2,7 +2,7 @@
 @php $editing = $exam->exists; @endphp
 <div class="card-body space-y-6">
     <div class="grid gap-5 sm:grid-cols-2">
-        <x-field label="Mata kuliah" name="course_id" class="sm:col-span-2" hint="Ujian hanya muncul untuk mahasiswa peserta mata kuliah ini. Pilih 'Ujian umum' agar terbuka untuk semua mahasiswa.">
+        <x-field label="Kelas" name="course_id" class="sm:col-span-2" hint="Ujian hanya muncul untuk mahasiswa peserta kelas ini. Pilih 'Ujian umum' agar terbuka untuk semua mahasiswa.">
             <select id="course_id" name="course_id" class="input">
                 <option value="">Ujian umum (semua mahasiswa)</option>
                 @foreach ($courses as $c)

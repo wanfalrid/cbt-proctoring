@@ -1,5 +1,5 @@
 <x-app-layout title="Nilai saya">
-    <x-page-header title="Nilai saya" subtitle="Semua ujian yang sudah Anda kumpulkan, dikelompokkan per mata kuliah." />
+    <x-page-header title="Nilai saya" subtitle="Semua ujian yang sudah Anda kumpulkan, dikelompokkan per kelas." />
 
     <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <x-stat label="Ujian dikumpulkan" :value="$summary['count']" />

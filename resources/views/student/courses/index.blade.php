@@ -1,7 +1,7 @@
-<x-app-layout title="Mata kuliah">
-    <x-page-header title="Mata kuliah saya" subtitle="Kelas yang Anda ikuti semester ini." />
+<x-app-layout title="Kelas">
+    <x-page-header title="Kelas saya" subtitle="Kelas yang Anda ikuti semester ini." />
     @if ($courses->isEmpty())
-        <div class="card"><x-empty-state icon="book" title="Belum terdaftar di mata kuliah" text="Hubungi admin akademik atau dosen pengampu agar Anda didaftarkan." /></div>
+        <div class="card"><x-empty-state icon="book" title="Belum terdaftar di kelas" text="Hubungi admin akademik atau dosen pengampu agar Anda didaftarkan." /></div>
     @else
         <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             @foreach ($courses as $c)
