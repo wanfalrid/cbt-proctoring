@@ -156,6 +156,19 @@ class ExamSession extends Model
     /**
      * Check if proctoring score indicates high risk.
      */
+    /**
+     * Hitung ulang skor pelanggaran dari kejadian yang tersimpan di server:
+     * S = Σ(wᵢ × nᵢ). Skor kiriman peramban tidak dipakai agar tidak terjadi
+     * penghitungan ganda saat log tiba lebih dulu atau antrean offline dikirim.
+     */
+    public function recalculateProctoringScore(): int
+    {
+        $score = (int) $this->proctoringEvents()->sum('score_delta');
+        $this->forceFill(['proctoring_score' => $score])->save();
+
+        return $score;
+    }
+
     public function isPassed(): bool
     {
         return $this->percentage_score >= ($this->exam->passing_score ?? 0);

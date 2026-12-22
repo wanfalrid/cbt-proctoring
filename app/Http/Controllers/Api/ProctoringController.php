@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\ExamSession;
-use App\Models\ProctoringLog;
 use App\Models\ProctoringEvent;
-use Illuminate\Http\Request;
+use App\Models\ProctoringLog;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * API Controller for proctoring data.
  * Handles periodic logs and event submissions from the client-side proctoring module.
- * 
+ *
  * IMPORTANT: This controller only processes numeric/boolean data.
  * NO video or image data is ever transmitted or stored.
  */
@@ -55,12 +55,9 @@ class ProctoringController extends Controller
         $validated['connection_stable'] = $request->boolean('connection_stable', true);
 
         try {
+            // current_score dari peramban hanya disimpan sebagai telemetri;
+            // skor sesi dihitung di server dari proctoring_events.
             ProctoringLog::create($validated);
-
-            // Update session's proctoring score if higher
-            if ($validated['current_score'] > $session->proctoring_score) {
-                $session->update(['proctoring_score' => $validated['current_score']]);
-            }
 
             return response()->json([
                 'success' => true,
@@ -105,22 +102,12 @@ class ProctoringController extends Controller
 
         try {
             DB::transaction(function () use ($validated, $session) {
-                $maxScore = $session->proctoring_score;
-
                 foreach ($validated['logs'] as $log) {
                     $log['exam_session_id'] = $session->id;
                     $log['user_id'] = Auth::id();
                     $log['connection_stable'] = false; // These were buffered offline
-                    
-                    ProctoringLog::create($log);
-                    
-                    if ($log['current_score'] > $maxScore) {
-                        $maxScore = $log['current_score'];
-                    }
-                }
 
-                if ($maxScore > $session->proctoring_score) {
-                    $session->update(['proctoring_score' => $maxScore]);
+                    ProctoringLog::create($log);
                 }
             });
 
@@ -150,10 +137,10 @@ class ProctoringController extends Controller
 
         // Allow events even for ended sessions (for session_end event)
         $allowedForEnded = ['session_end', 'connection_lost', 'connection_restored'];
-        
+
         if ($session->status !== 'in_progress') {
             $eventType = $request->input('event_type');
-            if (!in_array($eventType, $allowedForEnded)) {
+            if (! in_array($eventType, $allowedForEnded)) {
                 return response()->json(['error' => 'Session not active'], 400);
             }
         }
@@ -174,9 +161,9 @@ class ProctoringController extends Controller
         try {
             $event = ProctoringEvent::create($validated);
 
-            // Update session score for violation events
+            // Skor sesi = jumlah bobot kejadian yang tersimpan
             if ($event->isViolation()) {
-                $session->increment('proctoring_score', $validated['score_delta']);
+                $session->recalculateProctoringScore();
             }
 
             // Track tab switches
@@ -241,7 +228,7 @@ class ProctoringController extends Controller
             });
 
             if ($totalScoreDelta > 0) {
-                $session->increment('proctoring_score', $totalScoreDelta);
+                $session->recalculateProctoringScore();
             }
 
             if ($tabSwitches > 0) {

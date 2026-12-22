@@ -74,7 +74,7 @@ Supervisor dashboard polls:
   → GET /supervisor/liveData             (JSON endpoint, polled by Alpine.js)
 ```
 
-Violation scoring deltas are defined in `ProctoringEvent::SCORE_DELTAS`. The running `proctoring_score` on `ExamSession` accumulates from these deltas. `ExamSession::isHighRisk()` checks if score exceeds threshold.
+Violation scoring deltas are defined in `ProctoringEvent::SCORE_DELTAS`. The session `proctoring_score` is always recomputed server-side as the sum of `score_delta` of stored events (`ExamSession::recalculateProctoringScore()`, i.e. S = Σ wᵢ·nᵢ). The `current_score` sent with logs is telemetry only and never changes the session score (prevents double counting when a log arrives before its event or when offline queues are flushed). `ExamSession::isHighRisk()` checks `proctoring_score >= max_proctoring_score`. Guarded by `tests/Feature/ProctoringScoreTest.php`.
 
 ### Browser monitor (tab_switch / window_blur)
 
