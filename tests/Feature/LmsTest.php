@@ -138,6 +138,43 @@ class LmsTest extends TestCase
         $this->assertFalse($course->hasStudent($this->mhsLain));
     }
 
+    public function test_admin_has_full_access_to_teaching_area(): void
+    {
+        $this->actingAs($this->admin);
+        $session = ExamSession::create(['exam_id' => $this->exam->id, 'user_id' => $this->mhs->id, 'started_at' => now(), 'status' => 'in_progress', 'answers' => []]);
+
+        foreach (['materi', 'ujian', 'mahasiswa', 'nilai'] as $tab) {
+            $this->get(route('lecturer.courses.show', [$this->course, 'tab' => $tab]))->assertOk();
+        }
+        $this->get(route('supervisor.exams.index'))->assertOk()->assertSee('UTS Basis Data')->assertSee($this->dosen->name);
+        foreach (['supervisor.exams.show', 'supervisor.exams.edit', 'supervisor.exams.questions.create', 'supervisor.monitor.exam', 'supervisor.monitor.exam.live'] as $r) {
+            $this->get(route($r, $this->exam))->assertOk();
+        }
+        $this->get(route('supervisor.monitor.session', $session))->assertOk();
+        $this->get(route('supervisor.monitor.session.export', $session))->assertOk();
+        $this->get(route('lecturer.courses.grades.export', $this->course))->assertOk();
+        $this->get(route('supervisor.dashboard'))->assertRedirect(route('admin.dashboard'));
+        $this->get(route('lecturer.courses.index'))->assertRedirect(route('admin.courses.index'));
+
+        $this->post(route('lecturer.materials.store', $this->course), ['title' => 'Dari admin', 'description' => 'Isi'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('materi', ['title' => 'Dari admin', 'course_id' => $this->course->id]);
+        $this->post(route('supervisor.exams.questions.store', $this->exam), ['question_text' => 'Soal admin', 'options' => ['a', 'b'], 'correct_option' => 0, 'points' => 5])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('soal', ['question_text' => 'Soal admin', 'exam_id' => $this->exam->id]);
+    }
+
+    public function test_exam_created_by_admin_belongs_to_course_lecturer(): void
+    {
+        $this->actingAs($this->admin)->post(route('supervisor.exams.store'), [
+            'course_id' => $this->course->id, 'title' => 'Kuis Admin', 'duration_minutes' => 30, 'passing_score' => 60,
+            'available_from' => now()->addHour()->format('Y-m-d\TH:i'), 'available_until' => now()->addDay()->format('Y-m-d\TH:i'), 'max_proctoring_score' => 50,
+        ])->assertSessionHasNoErrors();
+
+        $exam = Exam::where('title', 'Kuis Admin')->firstOrFail();
+        $this->assertSame($this->dosen->id, $exam->created_by);
+        $this->actingAs($this->dosen)->get(route('supervisor.exams.show', $exam))->assertOk();
+        $this->actingAs($this->dosenLain)->get(route('supervisor.exams.show', $exam))->assertForbidden();
+    }
+
     public function test_lecturer_cannot_open_other_lecturers_course(): void
     {
         $this->actingAs($this->dosenLain)->get(route('lecturer.courses.show', $this->course))->assertForbidden();

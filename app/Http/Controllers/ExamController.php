@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Course;
 use App\Models\Exam;
 use App\Models\Question;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 use Illuminate\View\View;
 
 /**
@@ -34,15 +36,15 @@ class ExamController extends Controller
     {
         $courseId = request()->integer('course') ?: null;
 
-        $exams = Auth::user()->createdExams()
-            ->with('course')
+        $exams = Auth::user()->manageableExams()
+            ->with('course', 'creator')
             ->withCount('questions', 'sessions')
             ->when($courseId, fn ($q) => $q->where('course_id', $courseId))
             ->orderBy('created_at', 'desc')
             ->paginate(10)
             ->withQueryString();
 
-        $courses = Auth::user()->taughtCourses()->orderBy('code')->get();
+        $courses = Auth::user()->manageableCourses()->orderBy('code')->get();
 
         return view('supervisor.exams.index', compact('exams', 'courses', 'courseId'));
     }
@@ -52,7 +54,7 @@ class ExamController extends Controller
      */
     public function create(): View
     {
-        $courses = Auth::user()->taughtCourses()->orderBy('code')->get();
+        $courses = Auth::user()->manageableCourses()->orderBy('code')->get();
         $selectedCourse = request()->integer('course') ?: null;
 
         return view('supervisor.exams.create', compact('courses', 'selectedCourse'));
@@ -64,7 +66,7 @@ class ExamController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'course_id' => ['nullable', Rule::exists('kelas', 'id')->where('lecturer_id', Auth::id())],
+            'course_id' => ['nullable', $this->courseRule()],
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'duration_minutes' => 'required|integer|min:5|max:480',
@@ -76,7 +78,7 @@ class ExamController extends Controller
             'max_proctoring_score' => 'required|integer|min:10|max:200',
         ], [], self::ATTRIBUTES);
 
-        $validated['created_by'] = Auth::id();
+        $validated['created_by'] = $this->ownerFor($validated['course_id'] ?? null);
         $validated['shuffle_questions'] = $request->boolean('shuffle_questions');
         $validated['shuffle_options'] = $request->boolean('shuffle_options');
 
@@ -105,7 +107,7 @@ class ExamController extends Controller
     public function edit(Exam $exam): View
     {
         $this->authorizeExam($exam);
-        $courses = Auth::user()->taughtCourses()->orderBy('code')->get();
+        $courses = Auth::user()->manageableCourses()->orderBy('code')->get();
 
         return view('supervisor.exams.edit', compact('exam', 'courses'));
     }
@@ -118,7 +120,7 @@ class ExamController extends Controller
         $this->authorizeExam($exam);
 
         $validated = $request->validate([
-            'course_id' => ['nullable', Rule::exists('kelas', 'id')->where('lecturer_id', Auth::id())],
+            'course_id' => ['nullable', $this->courseRule()],
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'duration_minutes' => 'required|integer|min:5|max:480',
@@ -223,11 +225,34 @@ class ExamController extends Controller
     }
 
     /**
-     * Authorize that the current user owns this exam.
+     * Dosen hanya boleh memilih mata kuliah yang diampu; admin boleh semua.
+     */
+    private function courseRule(): Exists
+    {
+        $rule = Rule::exists('kelas', 'id');
+
+        return Auth::user()->isAdmin() ? $rule : $rule->where('lecturer_id', Auth::id());
+    }
+
+    /**
+     * Ujian yang dibuat admin untuk suatu mata kuliah menjadi milik dosen
+     * pengampunya, agar dosen tetap dapat mengelola dan meninjaunya.
+     */
+    private function ownerFor(int|string|null $courseId): int
+    {
+        if ($courseId && Auth::user()->isAdmin()) {
+            return Course::find($courseId)->lecturer_id ?? Auth::id();
+        }
+
+        return Auth::id();
+    }
+
+    /**
+     * Pemilik ujian atau admin.
      */
     private function authorizeExam(Exam $exam): void
     {
-        if ($exam->created_by !== Auth::id()) {
+        if (! Auth::user()->canManageExam($exam)) {
             abort(403, 'Anda tidak memiliki akses ke ujian ini.');
         }
     }

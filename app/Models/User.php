@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -90,6 +91,32 @@ class User extends Authenticatable
     public function taughtCourses(): HasMany
     {
         return $this->hasMany(Course::class, 'lecturer_id');
+    }
+
+    /**
+     * Mata kuliah yang boleh dikelola: semua untuk admin, yang diampu untuk dosen.
+     */
+    public function manageableCourses(): Builder
+    {
+        return Course::query()->unless($this->isAdmin(), fn ($q) => $q->where('lecturer_id', $this->id));
+    }
+
+    /**
+     * Ujian yang boleh dikelola: semua untuk admin, buatan sendiri untuk dosen.
+     */
+    public function manageableExams(): Builder
+    {
+        return Exam::query()->unless($this->isAdmin(), fn ($q) => $q->where('created_by', $this->id));
+    }
+
+    public function canManageCourse(Course $course): bool
+    {
+        return $this->isAdmin() || $course->lecturer_id === $this->id;
+    }
+
+    public function canManageExam(Exam $exam): bool
+    {
+        return $this->isAdmin() || $exam->created_by === $this->id;
     }
 
     /**

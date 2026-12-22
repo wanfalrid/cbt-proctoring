@@ -14,7 +14,7 @@ class MaterialController extends Controller
 {
     public function store(Request $request, Course $course): RedirectResponse
     {
-        abort_unless($course->lecturer_id === Auth::id(), 403);
+        abort_unless(Auth::user()->canManageCourse($course), 403);
 
         $data = $request->validate([
             'title' => ['required', 'string', 'max:255'],
@@ -51,7 +51,7 @@ class MaterialController extends Controller
 
     public function destroy(Course $course, Material $material): RedirectResponse
     {
-        abort_unless($course->lecturer_id === Auth::id() && $material->course_id === $course->id, 403);
+        abort_unless(Auth::user()->canManageCourse($course) && $material->course_id === $course->id, 403);
 
         if ($material->file_path) {
             Storage::disk('local')->delete($material->file_path);

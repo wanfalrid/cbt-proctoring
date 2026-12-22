@@ -373,6 +373,37 @@ async def main():
             return f"Berkas \"{d.suggested_filename}\" terunduh dan memuat baris Alice ({'ada' if '202304001' in content else 'tidak ada'})", ("202304001" in content), dpg
         await record("BB-34", "Rekap nilai", "Dosen mengunduh rekap nilai mata kuliah", "Algoritma dan Pemrograman", "Berkas CSV berisi nilai mahasiswa", bb34)
 
+        # ------------------------------------------------ Akses penuh admin
+        async def bb35():
+            await apg.goto(BASE + "/supervisor/exams"); await apg.click("text=Kuis SQL"); await apg.wait_for_load_state("networkidle")
+            await apg.click("main a:has-text('Ubah')"); await apg.wait_for_load_state("networkidle")
+            await apg.fill("#max_proctoring_score", "40")
+            await apg.click("text=Simpan perubahan"); await apg.wait_for_load_state("networkidle")
+            t = await text(apg)
+            return "Pesan \"Ujian berhasil diperbarui.\", batas skor pelanggaran menjadi 40", ("Ujian berhasil diperbarui" in t and "Batas skor pelanggaran 40" in t), apg
+        await record("BB-35", "Akses admin", "Admin mengubah ujian buatan dosen", "Kuis SQL, batas skor 40", "Perubahan tersimpan", bb35)
+
+        async def bb36():
+            await apg.goto(BASE + "/admin/courses/2"); await apg.click("text=Materi, ujian, dan nilai"); await apg.wait_for_load_state("networkidle")
+            await apg.fill("#title", "Panduan Praktikum"); await apg.fill("#description", "Baca sebelum pertemuan 4.")
+            await apg.click("text=Unggah materi >> nth=-1"); await apg.wait_for_load_state("networkidle")
+            t = await text(apg)
+            return "Pesan \"Materi berhasil diunggah.\", materi tampil di Basis Data", ("Materi berhasil diunggah" in t and "Panduan Praktikum" in t), apg
+        await record("BB-36", "Akses admin", "Admin menambah materi pada kelas dosen", "Panduan Praktikum ke Basis Data", "Materi tersimpan", bb36)
+
+        async def bb37():
+            await apg.goto(BASE + "/dosen/courses/1?tab=nilai"); rekap = "Alice Pratiwi" in await text(apg)
+            await apg.goto(BASE + "/supervisor/monitor/exam/1"); await apg.wait_for_timeout(3500)
+            await apg.locator("#sessions-tbody tr", has_text="Alice").locator("a", has_text="Detail").first.click(); await apg.wait_for_load_state("networkidle")
+            t = await text(apg)
+            return "Rekap nilai kelas dan detail sesi Alice beserta linimasa kejadian tampil", (rekap and "Linimasa kejadian" in t), apg
+        await record("BB-37", "Akses admin", "Admin membuka rekap nilai dan detail sesi", "Algoritma dan Pemrograman, sesi Alice", "Data tampil", bb37)
+
+        async def bb38():
+            r = await apg.goto(BASE + "/student/exams")
+            return f"HTTP {r.status}, halaman \"Akses ditolak\"", (r.status == 403), apg
+        await record("BB-38", "Hak akses", "Admin membuka halaman pengerjaan ujian mahasiswa", "/student/exams", "Akses ditolak (403)", bb38)
+
         await browser.close()
     json.dump(results, open("/tmp/bb/results.json", "w"), ensure_ascii=False, indent=1)
 

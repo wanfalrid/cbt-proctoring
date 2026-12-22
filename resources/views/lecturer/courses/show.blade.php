@@ -1,5 +1,5 @@
 <x-app-layout :title="$course->name">
-    <x-page-header :title="$course->name" :subtitle="$course->description" :back="route('lecturer.courses.index')" back-label="Mata kuliah">
+    <x-page-header :title="$course->name" :subtitle="$course->description" :back="auth()->user()->isAdmin() ? route('admin.courses.show', $course) : route('lecturer.courses.index')" :back-label="auth()->user()->isAdmin() ? 'Detail mata kuliah' : 'Mata kuliah'">
         <x-slot:eyebrow>{{ $course->code }}@if($course->semester), {{ $course->semester }}@endif</x-slot:eyebrow>
         <a href="{{ route('supervisor.exams.create', ['course' => $course->id]) }}" class="btn btn-primary"><x-icon name="plus" :size="16" /> Buat ujian</a>
     </x-page-header>

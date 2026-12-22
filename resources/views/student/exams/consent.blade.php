@@ -39,7 +39,7 @@
                 <ul class="card-body space-y-3 text-sm">
                     <li class="flex gap-3"><x-icon name="check" class="mt-0.5 text-success" /><span><strong class="font-semibold">Video tidak dikirim.</strong> Analisis wajah berjalan di browser Anda dengan MediaPipe.</span></li>
                     <li class="flex gap-3"><x-icon name="check" class="mt-0.5 text-success" /><span><strong class="font-semibold">Angka arah kepala</strong> (yaw, pitch, roll), jumlah wajah, dan status dikirim setiap detik.</span></li>
-                    <li class="flex gap-3"><x-icon name="info" class="mt-0.5 text-accent" /><span><strong class="font-semibold">Cuplikan gambar kecil</strong> diambil hanya saat terjadi pelanggaran, untuk ditinjau dosen pengampu.</span></li>
+                    <li class="flex gap-3"><x-icon name="info" class="mt-0.5 text-accent" /><span><strong class="font-semibold">Cuplikan gambar kecil</strong> diambil hanya saat terjadi pelanggaran, untuk ditinjau dosen pengampu dan dapat dilihat admin.</span></li>
                 </ul>
             </section>
         </div>

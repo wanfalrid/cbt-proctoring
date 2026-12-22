@@ -50,7 +50,7 @@ Three roles stored in `pengguna.role` (string): `admin`, `supervisor` (shown as 
 
 - `kelas` (code, name, semester, `lecturer_id`) + pivot `peserta_kelas` (enrolled students) + `materi` (file on `local` disk or link).
 - `ujian.course_id` is nullable: null = general exam visible to all students; otherwise only enrolled students see/start it (`Exam::scopeVisibleTo`, `ExamSessionController::canSee`).
-- Admin manages users, courses and enrollment; dosen uploads materials and exports grade recap CSV per course; mahasiswa sees courses, materials, exams and `student.grades`.
+- Admin manages users, courses and enrollment, and has full access to the teaching area (materials, exams, questions, monitoring, grades) of every course; only the student pages stay closed. Checks go through `User::canManageCourse()/canManageExam()` and `manageableCourses()/manageableExams()`. An exam created by an admin for a course is owned by its lecturer. Dosen uploads materials and exports grade recap CSV per course; mahasiswa sees courses, materials, exams and `student.grades`.
 - Material downloads go through `materials.download` (admin, course lecturer, or enrolled student only).
 
 ### UI

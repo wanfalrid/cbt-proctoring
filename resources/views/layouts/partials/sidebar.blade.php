@@ -4,7 +4,9 @@
         $user->isAdmin() => [
             ['Beranda', 'home', 'admin.dashboard', 'admin.dashboard'],
             ['Pengguna', 'users', 'admin.users.index', 'admin.users.*'],
-            ['Mata kuliah', 'book', 'admin.courses.index', 'admin.courses.*'],
+            ['Mata kuliah', 'book', 'admin.courses.index', ['admin.courses.*', 'lecturer.*']],
+            ['Ujian', 'clipboard', 'supervisor.exams.index', 'supervisor.exams.*'],
+            ['Pemantauan', 'monitor', 'supervisor.exams.index', 'supervisor.monitor.*', false],
         ],
         $user->isSupervisor() => [
             ['Beranda', 'home', 'supervisor.dashboard', 'supervisor.dashboard'],

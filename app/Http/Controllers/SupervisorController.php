@@ -6,6 +6,7 @@ use App\Models\Exam;
 use App\Models\ExamSession;
 use App\Models\ProctoringEvent;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -18,9 +19,13 @@ class SupervisorController extends Controller
     /**
      * Display supervisor dashboard.
      */
-    public function dashboard(): View
+    public function dashboard(): View|RedirectResponse
     {
         $user = Auth::user();
+
+        if ($user->isAdmin()) {
+            return redirect()->route('admin.dashboard');
+        }
 
         // Get supervisor's exams with stats
         $exams = $user->createdExams()
@@ -309,11 +314,11 @@ class SupervisorController extends Controller
     }
 
     /**
-     * Authorize that the current user owns this exam.
+     * Pemilik ujian atau admin.
      */
     private function authorizeExam(Exam $exam): void
     {
-        if ($exam->created_by !== Auth::id()) {
+        if (! Auth::user()->canManageExam($exam)) {
             abort(403, 'Anda tidak memiliki akses ke ujian ini.');
         }
     }

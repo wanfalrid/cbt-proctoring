@@ -1,5 +1,5 @@
 <x-app-layout title="Ujian">
-    <x-page-header title="Ujian" subtitle="Semua ujian yang Anda buat. Buka detail untuk mengelola soal atau pemantauan.">
+    <x-page-header title="Ujian" :subtitle="auth()->user()->isAdmin() ? 'Semua ujian di LMS. Buka detail untuk mengelola soal atau pemantauan.' : 'Semua ujian yang Anda buat. Buka detail untuk mengelola soal atau pemantauan.'">
         <a href="{{ route('supervisor.exams.create', array_filter(['course' => $courseId])) }}" class="btn btn-primary"><x-icon name="plus" :size="16" /> Buat ujian</a>
     </x-page-header>
 
@@ -29,7 +29,7 @@
                             <tr>
                                 <td>
                                     <a href="{{ route('supervisor.exams.show', $exam) }}" class="font-medium hover:text-accent">{{ $exam->title }}</a>
-                                    <div class="text-[13px] text-muted">{{ $exam->course?->name ?? 'Ujian umum' }}</div>
+                                    <div class="text-[13px] text-muted">{{ $exam->course?->name ?? 'Ujian umum' }}@if (auth()->user()->isAdmin()), {{ $exam->creator->name }}@endif</div>
                                 </td>
                                 <td class="text-[13px] text-muted">{{ $exam->available_from->translatedFormat('d M, H:i') }} s.d. {{ $exam->available_until->translatedFormat('d M Y, H:i') }}</td>
                                 <td class="text-right tabular-nums">

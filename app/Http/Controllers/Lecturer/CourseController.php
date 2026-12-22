@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Lecturer;
 use App\Http\Controllers\Controller;
 use App\Models\Course;
 use App\Models\ExamSession;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -12,8 +13,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CourseController extends Controller
 {
-    public function index(): View
+    public function index(): View|RedirectResponse
     {
+        if (Auth::user()->isAdmin()) {
+            return redirect()->route('admin.courses.index');
+        }
+
         $courses = Auth::user()->taughtCourses()
             ->withCount(['students', 'exams', 'materials'])
             ->orderBy('code')
@@ -90,6 +95,6 @@ class CourseController extends Controller
 
     private function authorizeCourse(Course $course): void
     {
-        abort_unless($course->lecturer_id === Auth::id(), 403, 'Anda bukan dosen pengampu mata kuliah ini.');
+        abort_unless(Auth::user()->canManageCourse($course), 403, 'Anda bukan dosen pengampu mata kuliah ini.');
     }
 }

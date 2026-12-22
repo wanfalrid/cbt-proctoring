@@ -7,18 +7,20 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Middleware to ensure user has supervisor role.
+ * Area pengelolaan pembelajaran: dosen, serta admin yang memiliki akses penuh.
  */
 class EnsureSupervisor
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $request->user() || ! $request->user()->isSupervisor()) {
+        $user = $request->user();
+
+        if (! $user || ! ($user->isSupervisor() || $user->isAdmin())) {
             if ($request->expectsJson()) {
-                return response()->json(['error' => 'Halaman ini khusus dosen.'], 403);
+                return response()->json(['error' => 'Halaman ini khusus dosen dan admin.'], 403);
             }
 
-            abort(403, 'Halaman ini khusus dosen.');
+            abort(403, 'Halaman ini khusus dosen dan admin.');
         }
 
         return $next($request);

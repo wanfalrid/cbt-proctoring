@@ -84,7 +84,7 @@
                 <div>
                     <x-icon name="settings" :size="22" class="text-accent" />
                     <h3 class="mt-3 font-semibold">Admin akademik</h3>
-                    <p class="mt-1.5 text-sm text-muted">Mengelola akun pengguna, membuka mata kuliah, menetapkan dosen pengampu, dan mendaftarkan mahasiswa.</p>
+                    <p class="mt-1.5 text-sm text-muted">Mengelola akun pengguna, membuka mata kuliah, menetapkan dosen pengampu, dan mendaftarkan mahasiswa. Admin juga dapat mengelola materi, ujian, laporan, dan nilai di semua mata kuliah.</p>
                 </div>
             </div>
         </section>

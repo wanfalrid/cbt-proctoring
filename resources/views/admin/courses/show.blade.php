@@ -3,6 +3,7 @@
                    :subtitle="$course->description">
         <x-slot:eyebrow>{{ $course->code }}@if($course->semester), {{ $course->semester }}@endif</x-slot:eyebrow>
         <a href="{{ route('admin.courses.edit', $course) }}" class="btn btn-secondary"><x-icon name="edit" :size="16" /> Ubah</a>
+        <a href="{{ route('lecturer.courses.show', $course) }}" class="btn btn-primary"><x-icon name="book" :size="16" /> Materi, ujian, dan nilai</a>
     </x-page-header>
 
     <dl class="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
