@@ -42,6 +42,12 @@ return [
     'unique' => ':Attribute sudah digunakan.',
     'url' => ':Attribute harus berupa URL yang valid.',
 
+    'custom' => [
+        'available_from' => [
+            'after_or_equal' => 'Waktu mulai tidak boleh lebih awal dari waktu sekarang.',
+        ],
+    ],
+
     'attributes' => [
         'name' => 'nama',
         'email' => 'email',
