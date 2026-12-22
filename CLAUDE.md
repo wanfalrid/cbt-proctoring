@@ -21,6 +21,9 @@ composer run test
 # Run a single test
 php artisan test --filter=ExamSessionTest
 
+# Run JS tests for the browser monitor (tab_switch / window_blur logic)
+npm run test:js
+
 # Lint PHP
 ./vendor/bin/pint
 
@@ -72,6 +75,10 @@ Supervisor dashboard polls:
 ```
 
 Violation scoring deltas are defined in `ProctoringEvent::SCORE_DELTAS`. The running `proctoring_score` on `ExamSession` accumulates from these deltas. `ExamSession::isHighRisk()` checks if score exceeds threshold.
+
+### Browser monitor (tab_switch / window_blur)
+
+One "leaving the exam" episode records exactly one event: `tab_switch` when the page becomes hidden, otherwise `window_blur` if focus stays lost for `blurConfirmDelay` (500 ms) while the page is still visible. The episode ends when the page is visible and focused again. Listeners are registered before camera/MediaPipe init so browser monitoring still works if the camera fails. Guarded by `tests/js/browser-monitor.test.mjs`.
 
 ### Offline queue in proctoring.js
 

@@ -32,6 +32,10 @@ class ProctoringModule {
             lookAwayTimeout: 2000, // ms before flagging look away
             lookDownTimeout: 3000, // ms before flagging look down
 
+            // Jeda sebelum blur dicatat, untuk menunggu apakah halaman ikut
+            // tersembunyi (pindah tab) sehingga cukup dicatat sebagai tab_switch
+            blurConfirmDelay: 500, // ms
+
             // Processing settings
             targetFPS: 5, // Target frames per second for AI processing
             logInterval: 1000, // Send logs every 1 second
@@ -44,6 +48,7 @@ class ProctoringModule {
                 lookDown: 2,
                 multiFace: 5,
                 tabSwitch: 3,
+                windowBlur: 3,
             },
 
             // Snapshot settings
@@ -63,6 +68,11 @@ class ProctoringModule {
             lookAwayEventSent: false,
             lookDownEventSent: false,
             connectionOnline: true,
+
+            // Browser monitor: satu episode meninggalkan halaman ujian
+            // hanya boleh menghasilkan satu kejadian (tab_switch ATAU window_blur)
+            awayEpisode: false,
+            pendingBlurTimer: null,
 
             // Current frame data
             facePresent: false,
@@ -109,6 +119,10 @@ class ProctoringModule {
             // Create canvas for snapshot capture
             this.canvas = document.createElement("canvas");
 
+            // Pemantauan peramban tidak bergantung pada kamera/MediaPipe,
+            // jadi dipasang lebih dulu agar tetap aktif jika kamera gagal.
+            this.setupBrowserEventListeners();
+
             // Request webcam access
             const stream = await navigator.mediaDevices.getUserMedia({
                 video: {
@@ -131,9 +145,6 @@ class ProctoringModule {
 
             // Initialize MediaPipe Face Detection
             await this.initializeFaceDetector();
-
-            // Set up visibility/focus listeners
-            this.setupBrowserEventListeners();
 
             // Send session start event
             await this.sendEvent("session_start", "info");
@@ -515,9 +526,23 @@ class ProctoringModule {
      * Set up browser event listeners for tab visibility.
      */
     setupBrowserEventListeners() {
-        // Tab visibility change
+        if (this.browserListenersReady) {
+            return;
+        }
+        this.browserListenersReady = true;
+
+        // Satu aksi meninggalkan ujian dapat memicu dua sinyal browser:
+        // blur (fokus hilang) dan visibilitychange (halaman tersembunyi).
+        // Keduanya diperlakukan sebagai satu episode agar tidak dihitung dua kali:
+        // - halaman tersembunyi (pindah tab/minimize) -> tab_switch
+        // - fokus hilang tetapi halaman tetap terlihat (pindah aplikasi) -> window_blur
         document.addEventListener("visibilitychange", () => {
             if (document.hidden) {
+                this.cancelPendingBlur();
+                if (this.state.awayEpisode) {
+                    return; // episode ini sudah tercatat
+                }
+                this.state.awayEpisode = true;
                 this.state.currentScore += this.config.scores.tabSwitch;
                 this.sendEvent(
                     "tab_switch",
@@ -527,12 +552,41 @@ class ProctoringModule {
                     },
                     true,
                 ); // Capture snapshot before tab switch
+            } else if (document.hasFocus()) {
+                this.endAwayEpisode();
             }
         });
 
-        // Window blur (lost focus)
+        // Window blur (lost focus while page may still be visible)
         window.addEventListener("blur", () => {
-            this.sendEvent("window_blur", "warning", null, true);
+            if (this.state.awayEpisode || document.hidden) {
+                return;
+            }
+            this.cancelPendingBlur();
+            const blurredAt = new Date().toISOString();
+            this.state.pendingBlurTimer = setTimeout(() => {
+                this.state.pendingBlurTimer = null;
+                // Halaman ikut tersembunyi: sudah dicatat sebagai tab_switch
+                if (this.state.awayEpisode || document.hidden) {
+                    return;
+                }
+                this.state.awayEpisode = true;
+                this.state.currentScore += this.config.scores.windowBlur;
+                this.sendEvent(
+                    "window_blur",
+                    "warning",
+                    { blurred_at: blurredAt },
+                    true,
+                );
+            }, this.config.blurConfirmDelay);
+        });
+
+        // Kembali ke halaman ujian: episode berakhir
+        window.addEventListener("focus", () => {
+            this.cancelPendingBlur();
+            if (!document.hidden) {
+                this.endAwayEpisode();
+            }
         });
 
         // Connection status
@@ -546,6 +600,23 @@ class ProctoringModule {
             this.state.connectionOnline = false;
             this.sendEvent("connection_lost", "info");
         });
+    }
+
+    /**
+     * Batalkan pencatatan blur yang masih menunggu konfirmasi.
+     */
+    cancelPendingBlur() {
+        if (this.state.pendingBlurTimer) {
+            clearTimeout(this.state.pendingBlurTimer);
+            this.state.pendingBlurTimer = null;
+        }
+    }
+
+    /**
+     * Tandai bahwa peserta sudah kembali ke halaman ujian.
+     */
+    endAwayEpisode() {
+        this.state.awayEpisode = false;
     }
 
     /**
