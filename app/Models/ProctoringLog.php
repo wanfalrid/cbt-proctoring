@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * ProctoringLog model for periodic proctoring snapshots.
@@ -67,5 +68,16 @@ class ProctoringLog extends Model
     public function isSuspicious(): bool
     {
         return $this->status !== 'normal';
+    }
+
+    /**
+     * Peramban mengirim waktu dalam UTC; simpan dalam zona waktu aplikasi
+     * agar cocok dengan waktu sesi dan catatan pengamat.
+     */
+    public function setClientTimestampAttribute($value): void
+    {
+        $this->attributes['client_timestamp'] = $this->fromDateTime(
+            Carbon::parse($value)->setTimezone(config('app.timezone'))
+        );
     }
 }

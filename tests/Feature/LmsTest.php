@@ -233,6 +233,16 @@ class LmsTest extends TestCase
         }
     }
 
+    public function test_client_timestamps_are_stored_in_app_timezone(): void
+    {
+        $session = ExamSession::create(['exam_id' => $this->exam->id, 'user_id' => $this->mhs->id, 'started_at' => now(), 'status' => 'in_progress']);
+        $this->actingAs($this->mhs)->postJson(route('api.proctoring.event', $session), [
+            'client_timestamp' => '2026-12-22T14:01:22.000Z', 'event_type' => 'tab_switch', 'severity' => 'warning',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('kejadian_pemantauan', ['exam_session_id' => $session->id, 'client_timestamp' => '2026-12-22 21:01:22']);
+    }
+
     public function test_full_exam_flow_and_grade_recap(): void
     {
         $this->actingAs($this->mhs)->post(route('student.exams.start', $this->exam), ['camera_granted' => 1]);
