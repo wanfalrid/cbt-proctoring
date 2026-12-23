@@ -43,20 +43,27 @@
         window.speechSynthesis.speak(message);
     }
 
-    function show(phase, label, cue, help) {
+    /**
+     * phase: prepare (tunggu), go (lakukan), rest (berhenti), done, error.
+     * work: langkah mengerjakan soal. Panel mengecil dan soal tetap bisa dikerjakan.
+     */
+    function show(phase, label, cue, help, { work = false, unit = "" } = {}) {
         panel.dataset.phase = phase;
+        panel.dataset.mode = work ? "work" : "gesture";
         el("guided-phase").textContent = label;
         el("guided-cue").textContent = cue;
         el("guided-help").textContent = help;
+        el("guided-unit").textContent = unit;
+        document.querySelectorAll(".question-card").forEach((card) => (card.inert = !work));
     }
 
-    /** Hitung mundur. Jeda hanya berlaku bila pausable, yaitu di luar gerakan. */
-    async function countdown(ms, pausable) {
+    /** Hitung mundur. Jeda hanya berlaku bila pausable, yaitu di luar gerakan. extra menambah angka yang tampil. */
+    async function countdown(ms, pausable, extra = 0) {
         let left = ms;
         let last = Date.now();
         el("guided-count").hidden = false;
         while (left > 0) {
-            el("guided-count").textContent = Math.ceil(left / 1000);
+            el("guided-seconds").textContent = Math.ceil((left + extra) / 1000);
             await sleep(Math.min(TICK_MS, left));
             const now = Date.now();
             if (!(pausable && paused)) left -= now - last;
@@ -126,24 +133,31 @@
     }
 
     async function runStep(step) {
-        const active = step.hold >= 30000; // langkah mengerjakan soal, bukan gerakan
-        show("prepare", active ? "Berikutnya" : "Siap-siap, tetap hadap layar", step.cue, step.help);
-        speak(active ? step.cue : `Siap-siap. ${step.cue}`);
-        el("guided-pause").hidden = false;
-        await countdown(PREPARE_MS, true);
+        const work = step.hold >= 30000; // langkah mengerjakan soal, bukan gerakan
+
+        if (work) {
+            show("prepare", "Sekarang", "Kerjakan soal di bawah", step.help, { work, unit: "detik lagi ada aba-aba" });
+            speak("Kerjakan soal di layar.");
+        } else {
+            show("prepare", "Tunggu, jangan bergerak dulu", `Berikutnya: ${step.cue}`, step.help, { unit: "detik lagi mulai" });
+            speak(`Tunggu dulu. Berikutnya, ${step.cue}`);
+        }
+        el("guided-pause").hidden = work;
+        await countdown(PREPARE_MS, true, work ? step.hold : 0);
         el("guided-pause").hidden = true;
 
-        show("go", active ? "Sedang berjalan" : "Sekarang", step.cue, step.help);
-        beep(880);
+        if (!work) show("go", "Lakukan sekarang", step.cue, step.help, { unit: step.hold > 1000 ? "detik, tahan" : "detik" });
+        else panel.dataset.phase = "go";
+        if (!work) beep(880);
         const startedMs = Date.now();
         const closeAway = step.opens ? offerAway(step.opens) : null;
         await countdown(step.hold, false);
         const endedMs = Math.max(Date.now(), startedMs + 1);
-        beep(440, 0.6);
+        if (!work) beep(440, 0.6);
         closeAway?.();
 
-        show("rest", "Selesai", "Kembali hadap layar", step.opens ? "Kalau aba-aba berhenti di sini, klik halaman ini sekali." : "Duduk seperti biasa.");
-        if (!active) speak("Selesai. Hadap layar.");
+        show("rest", "Berhenti", work ? "Berhenti mengerjakan dulu" : "Kembali hadap layar", step.opens ? "Kalau aba-aba berhenti di sini, klik halaman ini sekali." : "Duduk biasa dan lihat ke layar.", { unit: "detik" });
+        speak(work ? "Berhenti dulu, perhatikan aba-aba." : "Berhenti. Hadap layar.");
         await waitForReturn();
         await save({ step_key: step.key, started_ms: startedMs, ended_ms: endedMs });
         await countdown(REST_MS, false);
@@ -153,6 +167,8 @@
         const total = config.steps.length;
         const done = new Set(config.done);
         el("guided-start").hidden = true;
+        el("guided-legend").hidden = true;
+        el("guided-dock").classList.add("is-running");
         try {
             for (const [index, step] of config.steps.entries()) {
                 el("guided-progress").textContent = `Langkah ${index + 1} dari ${total}`;

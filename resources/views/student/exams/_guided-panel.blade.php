@@ -1,21 +1,38 @@
-{{-- Panel aba-aba uji terpandu. Id dan data-phase dipakai oleh resources/js/guided-test.js --}}
-<section id="guided-panel" class="guided-panel card mb-6" data-phase="idle" aria-live="polite">
-    <div class="flex items-center justify-between gap-4 border-b border-line px-6 py-3 text-sm">
-        <span class="font-semibold">Uji terpandu <span class="font-normal text-muted">peserta {{ $session->test_info['code'] ?? '-' }}</span></span>
-        <span id="guided-progress" class="tabular-nums text-muted"></span>
-    </div>
-    <div class="flex min-h-44 items-center gap-6 px-6 py-6">
-        <div class="min-w-0 flex-1">
-            <div id="guided-phase" class="text-sm font-semibold">Siapkan pengujian</div>
-            <div id="guided-cue" class="mt-1 font-serif text-3xl leading-tight font-semibold">Baca dulu, lalu tekan Mulai uji</div>
-            <p id="guided-help" class="mt-2 max-w-[60ch] text-muted">Layar akan memberi aba-aba satu per satu, sekitar 5 menit. Lakukan gerakan saat terdengar bunyi pertama, dan berhenti saat terdengar bunyi kedua. Pastikan suara laptop menyala.</p>
-            <button id="guided-open" type="button" class="btn btn-secondary mt-4 px-6 py-3 text-base" hidden></button>
+{{--
+    Panel aba-aba uji terpandu. Id, data-phase, dan data-mode dipakai oleh resources/js/guided-test.js.
+    Setelah uji dimulai, panel menempel di atas layar. Tinggi tempatnya tetap (.guided-dock), dan panel
+    melebar di atas soal saat ada gerakan, supaya soal tidak melompat-lompat.
+--}}
+<div id="guided-dock" class="guided-dock">
+    <section id="guided-panel" class="guided-panel card" data-phase="idle" data-mode="gesture" aria-live="assertive">
+        <div class="guided-top">
+            <span class="font-semibold">Peserta {{ $session->test_info['code'] ?? '-' }}</span>
+            <ol id="guided-stages" class="guided-stages" aria-hidden="true">
+                <li data-stage="prepare">Tunggu</li>
+                <li data-stage="go">Lakukan</li>
+                <li data-stage="rest">Berhenti</li>
+            </ol>
+            <span id="guided-progress" class="tabular-nums"></span>
         </div>
-        <div id="guided-count" class="w-24 shrink-0 text-center font-serif text-6xl font-semibold tabular-nums" hidden></div>
-        <button id="guided-start" type="button" class="btn btn-primary shrink-0 px-6 py-3 text-base">Mulai uji</button>
-    </div>
-    <div class="flex min-h-14 items-center justify-between gap-4 border-t border-line px-6">
-        <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-paper ring-1 ring-line"><div id="guided-bar" class="h-full rounded-full bg-accent" style="width:0%"></div></div>
-        <button id="guided-pause" type="button" class="btn btn-sm btn-ghost" hidden>Jeda</button>
-    </div>
-</section>
+        <div class="guided-body">
+            <div class="min-w-0 flex-1">
+                <div id="guided-phase" class="guided-phase">Siapkan pengujian</div>
+                <div id="guided-cue" class="guided-cue font-serif">Baca dulu, lalu tekan Mulai uji</div>
+                <p id="guided-help" class="guided-help">Kerjakan soal seperti biasa. Aba-aba akan muncul di atas layar, sekitar 5 menit. Pastikan suara laptop menyala.</p>
+                <ul id="guided-legend" class="mt-4 grid gap-2 text-sm sm:grid-cols-3">
+                    <li class="guided-legend" data-phase="prepare"><strong>Kuning: tunggu</strong>Baca aba-aba, jangan bergerak dulu.</li>
+                    <li class="guided-legend" data-phase="go"><strong>Hijau: lakukan</strong>Bergerak sekarang, tahan sampai habis.</li>
+                    <li class="guided-legend" data-phase="rest"><strong>Hitam: berhenti</strong>Kembali duduk menghadap layar.</li>
+                </ul>
+                <button id="guided-open" type="button" class="btn btn-secondary mt-3 px-6 py-3 text-base" hidden></button>
+            </div>
+            <div id="guided-count" class="guided-count" hidden>
+                <span id="guided-seconds" class="guided-seconds font-serif"></span>
+                <span id="guided-unit" class="guided-unit"></span>
+            </div>
+            <button id="guided-start" type="button" class="btn btn-primary shrink-0 px-6 py-3 text-base">Mulai uji</button>
+            <button id="guided-pause" type="button" class="btn btn-sm btn-secondary shrink-0" hidden>Jeda</button>
+        </div>
+        <div class="guided-track"><div id="guided-bar" style="width:0%"></div></div>
+    </section>
+</div>

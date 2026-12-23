@@ -140,7 +140,7 @@ class GuidedTestTest extends TestCase
         $this->assertNull($second->ip_address);
         $this->assertNotNull($second->participant->consented_at);
         $this->assertStringNotContainsString('Siti', $second->user->name.json_encode($second->test_info));
-        $this->actingAs($second->user)->get(route('student.exams.take', $second))->assertOk()->assertSee('guided-panel')->assertSee('peserta P02');
+        $this->actingAs($second->user)->get(route('student.exams.take', $second))->assertOk()->assertSee('guided-panel')->assertSee('Peserta P02');
         $this->get(route('student.exams.take', $first))->assertForbidden();
     }
 

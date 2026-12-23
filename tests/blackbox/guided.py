@@ -81,12 +81,18 @@ async def main():
                 "([n, c]) => document.getElementById('guided-panel').dataset.phase === n && document.getElementById('guided-cue').textContent.includes(c)",
                 arg=[name, cue], timeout=330000, polling=50)
 
+        await page.mouse.wheel(0, 700)
+        await page.wait_for_timeout(1500)
+        await page.screenshot(path=f"{OUT}/4b_mengerjakan.png")
         await phase("prepare", "ke kiri")
         await page.wait_for_timeout(2000)
         await page.screenshot(path=f"{OUT}/5_siap.png")
         await phase("go", "ke kiri")
         await page.wait_for_timeout(1500)
         await page.screenshot(path=f"{OUT}/6_sekarang.png")
+        await phase("rest", "hadap layar")
+        await page.wait_for_timeout(700)
+        await page.screenshot(path=f"{OUT}/6b_berhenti.png")
         for cue, tab in (("Buka tab", True), ("Buka jendela", False)):
             await phase("go", cue)
             await page.wait_for_timeout(700)

@@ -286,13 +286,48 @@
 .face-ok { color: var(--color-success); }
 .face-bad { color: var(--color-danger); }
 
-/* Panel aba-aba uji terpandu: warna menandai fase agar terbaca dari sudut mata */
-.guided-panel[data-phase="prepare"] { border-color: #d48806; background-color: var(--color-warning-soft); }
-.guided-panel[data-phase="go"] { border-color: var(--color-accent); background-color: var(--color-accent); color: #fff; }
-.guided-panel[data-phase="go"] .text-muted { color: #dbe6f4; }
-.guided-panel[data-phase="rest"],
-.guided-panel[data-phase="done"] { border-color: var(--color-success); background-color: var(--color-success-soft); }
-.guided-panel[data-phase="error"] { border-color: var(--color-danger); background-color: var(--color-danger-soft); }
+/* Panel aba-aba uji terpandu. Kuning = tunggu, hijau = lakukan, hitam = berhenti. */
+.guided-dock { margin-bottom: 1.5rem; }
+.guided-dock.is-running { position: sticky; top: 4.75rem; z-index: 20; height: 5.5rem; }
+.guided-panel { overflow: hidden; }
+.is-running .guided-panel { position: absolute; inset: 0 0 auto; box-shadow: 0 10px 30px rgb(26 35 50 / .22); }
+.guided-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .6rem 1.5rem; font-size: 14px; border-bottom: 1px solid rgb(26 35 50 / .12); }
+.guided-body { display: flex; align-items: center; gap: 1.5rem; padding: 1.5rem; }
+.guided-phase { font-weight: 700; font-size: 1.05rem; }
+.guided-cue { margin-top: .15rem; font-size: 2.1rem; line-height: 1.15; font-weight: 600; }
+.guided-help { margin-top: .5rem; max-width: 60ch; }
+.guided-count { flex-shrink: 0; min-width: 7rem; text-align: center; }
+.guided-seconds { display: block; font-size: 4rem; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.guided-unit { display: block; margin-top: .35rem; font-size: 13px; }
+.guided-track { height: 5px; background: rgb(26 35 50 / .12); }
+.guided-track > div { height: 100%; background: currentColor; opacity: .55; }
+.guided-stages { display: none; gap: .4rem; }
+.is-running .guided-stages { display: flex; }
+.guided-stages li { padding: .1rem .7rem; border-radius: 99px; font-size: 13px; font-weight: 600; opacity: .5; border: 1px solid currentColor; }
+.guided-panel[data-phase="prepare"] [data-stage="prepare"],
+.guided-panel[data-phase="go"] [data-stage="go"],
+.guided-panel[data-phase="rest"] [data-stage="rest"] { opacity: 1; background: #fff; border-color: #fff; color: var(--color-ink); }
+
+.guided-panel[data-phase="prepare"], .guided-legend[data-phase="prepare"] { background: #ffd75e; border-color: #d9a400; color: #3a2a00; }
+.guided-panel[data-phase="go"], .guided-legend[data-phase="go"] { background: #14733f; border-color: #14733f; color: #fff; }
+.guided-panel[data-phase="rest"], .guided-legend[data-phase="rest"] { background: var(--color-ink); border-color: var(--color-ink); color: #fff; }
+.guided-panel[data-phase="done"] { background: var(--color-success-soft); border-color: var(--color-success); }
+.guided-panel[data-phase="error"] { background: var(--color-danger-soft); border-color: var(--color-danger); }
+.guided-legend { border-radius: 8px; padding: .6rem .8rem; }
+.guided-legend strong { display: block; }
+
+/* Saat mengerjakan soal, panel menyusut menjadi satu baris */
+.guided-panel[data-mode="work"] .guided-top { display: none; }
+.guided-panel[data-mode="work"] .guided-body { padding: .8rem 1.5rem; min-height: 5rem; }
+.guided-panel[data-mode="work"] .guided-cue { font-size: 1.35rem; }
+.guided-panel[data-mode="work"] .guided-help { display: none; }
+.guided-panel[data-mode="work"] .guided-seconds { font-size: 2rem; }
+.guided-panel[data-mode="work"] .guided-unit { margin-top: 0; }
+.guided-panel[data-mode="work"][data-phase] { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
+
+/* Soal diredupkan selama aba-aba gerakan agar perhatian pindah ke panel */
+.question-card { transition: opacity .2s; }
+.question-card[inert] { opacity: .25; }
 
 /* Pilihan satu klik pada formulir peserta uji */
 .choice { display: block; cursor: pointer; border: 1px solid var(--color-line-strong); border-radius: 8px; padding: 10px 14px; background: var(--color-surface); }
