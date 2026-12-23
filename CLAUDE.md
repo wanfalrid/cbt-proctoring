@@ -92,7 +92,7 @@ One "leaving the exam" episode records exactly one event: `tab_switch` when the 
 ### Guided test (Uji Terpandu)
 
 Built-in accuracy test. Dosen clicks "Buat uji terpandu" (`GuidedTestController::store`) to create an exam with `ujian.is_guided_test`. The student page shows cues (`resources/js/guided-test.js`) and posts the real start/end of every step to `langkah_uji`. `App\Support\GuidedTest` holds the script (`STEPS`), matches steps with `kejadian_pemantauan` (window: step start to end + `GRACE_MS`) and computes accuracy, precision, recall and F1. The cue module must never read detector output, otherwise the ground truth stops being independent.
-One student account runs many participants, each with a code in `sesi_ujian.test_info`; guided sessions never count as grades (`User::gradedSessions()`). Steps or sessions can only be left out with a stored reason. Guarded by `tests/Feature/GuidedTestTest.php`; end to end with a 3D head video in `tests/blackbox/guided.py`.
+One student account runs many participants, each with a code in `sesi_ujian.test_info`; guided sessions never count as grades (`User::gradedSessions()`). Steps or sessions can only be left out with a stored reason. Guarded by `tests/Feature/GuidedTestTest.php`; end to end with a 3D head video in `tests/blackbox/guided.py`. The tab and window steps open (and close) their own tab/popup from `offerAway()`; `tests/blackbox/guided-windows.mjs` checks them with real window focus, because Playwright emulates focus and never blurs.
 
 ### Readiness check on the consent page
 

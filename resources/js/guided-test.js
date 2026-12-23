@@ -65,6 +65,37 @@
         el("guided-count").hidden = true;
     }
 
+    /**
+     * Langkah pindah tab dan pindah aplikasi: peserta menekan tombol, lalu tab atau jendela
+     * kecil terbuka di atas halaman ujian. Bagi halaman ujian sinyalnya sama dengan
+     * berpindah sendiri: halaman tersembunyi (tab) atau hanya kehilangan fokus (jendela).
+     */
+    function offerAway(kind) {
+        const button = el("guided-open");
+        let opened = null;
+        button.textContent = kind === "tab" ? "Buka tab lain" : "Buka jendela lain";
+        button.hidden = false;
+        button.onclick = () => {
+            button.hidden = true;
+            const left = window.screenX + Math.max(0, window.outerWidth - 420);
+            const top = window.screenY + Math.max(0, window.outerHeight - 340);
+            opened = window.open("", "_blank", kind === "tab" ? "" : `popup,width=360,height=220,left=${left},top=${top}`);
+            if (!opened) {
+                el("guided-help").textContent = "Peramban memblokir jendela baru. Izinkan pop-up untuk situs ini.";
+                return;
+            }
+            opened.document.title = "Bagian dari uji";
+            opened.document.body.style.cssText = "margin:0;display:grid;place-items:center;min-height:100vh;font:600 20px system-ui,sans-serif;text-align:center;color:#1a2332;background:#f6f7f9";
+            opened.document.body.textContent = "Tunggu sebentar, halaman ini menutup sendiri.";
+        };
+        return () => {
+            button.hidden = true;
+            button.onclick = null;
+            opened?.close();
+            window.focus();
+        };
+    }
+
     /** Tunggu sampai peserta benar-benar kembali ke halaman ujian. */
     async function waitForReturn() {
         while (document.hidden || !document.hasFocus()) await sleep(200);
@@ -105,12 +136,14 @@
         show("go", active ? "Sedang berjalan" : "Sekarang", step.cue, step.help);
         beep(880);
         const startedMs = Date.now();
+        const closeAway = step.opens ? offerAway(step.opens) : null;
         await countdown(step.hold, false);
         const endedMs = Math.max(Date.now(), startedMs + 1);
         beep(440, 0.6);
+        closeAway?.();
 
-        show("rest", "Selesai", step.leaves ? "Kembali ke halaman ujian" : "Kembali hadap layar", "Duduk seperti biasa.");
-        if (!active) speak(step.leaves ? "Selesai. Kembali ke halaman ujian." : "Selesai. Hadap layar.");
+        show("rest", "Selesai", "Kembali hadap layar", step.opens ? "Kalau aba-aba berhenti di sini, klik halaman ini sekali." : "Duduk seperti biasa.");
+        if (!active) speak("Selesai. Hadap layar.");
         await waitForReturn();
         await save({ step_key: step.key, started_ms: startedMs, ended_ms: endedMs });
         await countdown(REST_MS, false);

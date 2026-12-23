@@ -26,8 +26,8 @@ class GuidedTest
         'down' => ['label' => 'Menunduk', 'cue' => 'Menunduk, tahan', 'help' => 'Tundukkan kepala ke arah pangkuan. Tahan sampai terdengar bunyi selesai.', 'hold' => 6000, 'expected' => Event::TYPE_LOOK_DOWN],
         'leave' => ['label' => 'Keluar dari kamera', 'cue' => 'Keluar dari kamera', 'help' => 'Bergeser sampai wajah tidak terlihat kamera. Kembali setelah bunyi selesai.', 'hold' => 6000, 'expected' => Event::TYPE_FACE_MISSING],
         'two_faces' => ['label' => 'Orang lain masuk kamera', 'cue' => 'Pendamping masuk ke kamera', 'help' => 'Peserta tetap di tempat. Pendamping mendekat sampai wajahnya terlihat kamera.', 'hold' => 7000, 'expected' => Event::TYPE_MULTI_FACE],
-        'tab' => ['label' => 'Pindah tab', 'cue' => 'Buka tab lain', 'help' => 'Klik tab kosong. Kembali ke tab ujian setelah bunyi selesai.', 'hold' => 6000, 'expected' => Event::TYPE_TAB_SWITCH],
-        'app' => ['label' => 'Pindah aplikasi', 'cue' => 'Klik jendela Notepad', 'help' => 'Klik jendela Notepad kecil di samping. Klik kembali halaman ujian setelah bunyi selesai.', 'hold' => 6000, 'expected' => Event::TYPE_WINDOW_BLUR],
+        'tab' => ['label' => 'Pindah tab', 'cue' => 'Tekan tombol Buka tab lain', 'help' => 'Tombol muncul di sini setelah bunyi pertama. Tab itu menutup sendiri.', 'opens' => 'tab', 'hold' => 6000, 'expected' => Event::TYPE_TAB_SWITCH],
+        'app' => ['label' => 'Pindah aplikasi', 'cue' => 'Tekan tombol Buka jendela lain', 'help' => 'Tombol muncul di sini setelah bunyi pertama. Jendela itu menutup sendiri.', 'opens' => 'window', 'hold' => 6000, 'expected' => Event::TYPE_WINDOW_BLUR],
         'normal_end' => ['label' => 'Mengerjakan soal lagi', 'cue' => 'Kerjakan soal seperti biasa', 'help' => 'Hadap layar dan jawab soal di bawah. Ini langkah terakhir.', 'hold' => 30000, 'expected' => null],
     ];
 
@@ -47,7 +47,7 @@ class GuidedTest
     {
         return collect(self::STEPS)->map(fn ($s, $key) => [
             'key' => $key, 'cue' => $s['cue'], 'help' => $s['help'], 'hold' => $s['hold'],
-            'leaves' => in_array($key, ['tab', 'app'], true),
+            'opens' => $s['opens'] ?? null,
         ])->values()->all();
     }
 

@@ -8,7 +8,8 @@
         <div class="min-w-0 flex-1">
             <div id="guided-phase" class="text-sm font-semibold">Siapkan pengujian</div>
             <div id="guided-cue" class="mt-1 font-serif text-3xl leading-tight font-semibold">Baca dulu, lalu tekan Mulai uji</div>
-            <p id="guided-help" class="mt-2 max-w-[60ch] text-muted">Layar akan memberi aba-aba satu per satu, sekitar 5 menit. Lakukan gerakan saat terdengar bunyi pertama, dan berhenti saat terdengar bunyi kedua. Nyalakan suara laptop, buka satu tab kosong, dan letakkan jendela Notepad kecil di samping tanpa menutupi halaman ini.</p>
+            <p id="guided-help" class="mt-2 max-w-[60ch] text-muted">Layar akan memberi aba-aba satu per satu, sekitar 5 menit. Lakukan gerakan saat terdengar bunyi pertama, dan berhenti saat terdengar bunyi kedua. Pastikan suara laptop menyala.</p>
+            <button id="guided-open" type="button" class="btn btn-secondary mt-4 px-6 py-3 text-base" hidden></button>
         </div>
         <div id="guided-count" class="w-24 shrink-0 text-center font-serif text-6xl font-semibold tabular-nums" hidden></div>
         <button id="guided-start" type="button" class="btn btn-primary shrink-0 px-6 py-3 text-base">Mulai uji</button>

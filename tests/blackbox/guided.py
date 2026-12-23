@@ -85,7 +85,7 @@ async def main():
         await phase("go", "ke kiri")
         await page.wait_for_timeout(1500)
         await page.screenshot(path=f"{OUT}/6_sekarang.png")
-        for cue, tab in (("Buka tab", True), ("Notepad", False)):
+        for cue, tab in (("Buka tab", True), ("Buka jendela", False)):
             await phase("go", cue)
             await page.wait_for_timeout(700)
             await page.evaluate("(t) => window.__away(t, true)", tab)
