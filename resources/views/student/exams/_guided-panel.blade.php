@@ -24,6 +24,9 @@
                     <li class="guided-legend" data-phase="go"><strong>Hijau: lakukan</strong>Bergerak sekarang, tahan sampai habis.</li>
                     <li class="guided-legend" data-phase="rest"><strong>Hitam: berhenti</strong>Kembali duduk menghadap layar.</li>
                 </ul>
+                @if (\App\Support\GuidedTest::usesPhoto($session))
+                    <p id="guided-photo" class="mt-4 rounded-md border border-line bg-paper px-4 py-3 text-sm"><strong class="font-semibold">Siapkan HP sekarang.</strong> Buka foto wajah orang lain yang menghadap depan, perbesar sampai wajahnya memenuhi layar, dan terangkan layar. Letakkan di dekat laptop. Nanti dipakai di langkah 8.</p>
+                @endif
                 <button id="guided-open" type="button" class="btn btn-secondary mt-3 px-6 py-3 text-base" hidden></button>
             </div>
             <div id="guided-count" class="guided-count" hidden>

@@ -116,7 +116,8 @@
                 <div class="relative aspect-[4/3] bg-ink">
                     <video id="proctoring-video" autoplay playsinline muted></video>
                 </div>
-                <div class="px-4 py-4">
+                {{-- Pada uji terpandu, hasil deteksi disembunyikan agar tidak memengaruhi gerakan peserta --}}
+                <div class="px-4 py-4 {{ $exam->is_guided_test ? 'hidden' : '' }}">
                     <div id="proctor-status" class="flex items-center gap-2.5 text-lg font-semibold" aria-live="polite">
                         <span class="status-indicator status-unknown"></span>
                         <span>Menyiapkan</span>
@@ -197,7 +198,7 @@
             savedAnswers: @json($session->answers ?? []),
             @if ($exam->is_guided_test)
             guidedTest: {
-                steps: @json(\App\Support\GuidedTest::clientSteps()),
+                steps: @json(\App\Support\GuidedTest::clientSteps($session)),
                 done: @json($session->guidedSteps->pluck('step_key')),
                 route: '{{ route('student.exams.step', $session) }}'
             },

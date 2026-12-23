@@ -47,7 +47,7 @@ const link = await js("document.getElementById('link-1').value"); // link uji co
 await js("document.querySelector('form[action$=\"logout\"]').submit()"); await sleep(1500);
 await go(link);
 await until("document.body.innerText.includes('Kamera dan deteksi wajah siap')");
-await js("document.getElementById('name').value='Uji'; laptop.value='Uji'; document.querySelectorAll('#consent-form input[type=radio][value=\"0\"], #consent-form input[value=terang], #consent-form input[value=normal], #consent-form input[type=checkbox]').forEach((e) => e.click())");
+await js("document.getElementById('name').value='Uji'; laptop.value='Uji'; document.querySelectorAll('#consent-form input[type=radio][value=\"0\"], #consent-form input[value=terang], #consent-form input[value=normal], #consent-form input[value=teman], #consent-form input[type=checkbox]').forEach((e) => e.click())");
 await click("#start-btn");
 await until("location.pathname.includes('/student/session/') && document.getElementById('camera-gate')?.hidden");
 // Langkah sebelumnya dianggap sudah selesai agar uji langsung ke dua langkah ini
@@ -73,6 +73,6 @@ for (const [cue, expected] of [["Buka tab", "tab_switch"], ["Buka jendela", "win
     ok &&= pass;
     console.log(expected, pass ? "SESUAI" : "TIDAK SESUAI", { got, during, after });
 }
-await until("location.pathname.endsWith('/selesai')", 120000);
+await until("location.pathname.endsWith('/selesai') && document.body.innerText.includes('Satu pertanyaan terakhir')", 120000);
 console.log(ok ? "LULUS" : "GAGAL");
 process.exit(ok ? 0 : 1);

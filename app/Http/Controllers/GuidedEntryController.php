@@ -6,6 +6,7 @@ use App\Models\Exam;
 use App\Models\ExamSession;
 use App\Models\TestParticipant;
 use App\Models\User;
+use App\Support\GuidedTest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -49,6 +50,7 @@ class GuidedEntryController extends Controller
             'glasses' => 'required|in:0,1',
             'lighting' => 'required|in:terang,redup',
             'distance' => 'required|in:dekat,normal,jauh',
+            'helper' => 'required|in:teman,foto',
             'consent_voluntary' => 'accepted',
             'consent_data' => 'accepted',
             'consent_stop' => 'accepted',
@@ -56,7 +58,7 @@ class GuidedEntryController extends Controller
             'consent_voluntary.accepted' => 'Centang persetujuan ini untuk melanjutkan.',
             'consent_data.accepted' => 'Centang persetujuan ini untuk melanjutkan.',
             'consent_stop.accepted' => 'Centang persetujuan ini untuk melanjutkan.',
-        ], ['name' => 'nama', 'laptop' => 'laptop', 'glasses' => 'kacamata', 'lighting' => 'pencahayaan', 'distance' => 'jarak duduk']);
+        ], ['name' => 'nama', 'laptop' => 'laptop', 'glasses' => 'kacamata', 'lighting' => 'pencahayaan', 'distance' => 'jarak duduk', 'helper' => 'wajah kedua']);
 
         $trial = $request->boolean('coba');
         // Peserta sebelumnya di peramban ini yang belum selesai ditutup agar tidak tercampur
@@ -76,6 +78,7 @@ class GuidedEntryController extends Controller
                 'glasses' => $data['glasses'] === '1',
                 'lighting' => $data['lighting'],
                 'distance' => $data['distance'],
+                'helper' => $data['helper'],
             ];
             if ($trial) {
                 $info['excluded'] = 'Uji coba';
@@ -119,6 +122,10 @@ class GuidedEntryController extends Controller
         if ($running = $this->running($exam)) {
             return redirect()->route('student.exams.take', $running);
         }
+        // Tanyakan dulu gerakan mana yang benar-benar dilakukan
+        if ($unreported = $this->unreported($exam)) {
+            return view('guided.report', ['exam' => $exam, 'session' => $unreported]);
+        }
         $code = $user?->isParticipant() ? $user->name : $request->session()->get('guided_code');
         if ($user?->isParticipant()) {
             Auth::guard('web')->logout();
@@ -128,6 +135,42 @@ class GuidedEntryController extends Controller
         }
 
         return view('guided.done', compact('exam', 'code'));
+    }
+
+    /**
+     * Simpan pengakuan peserta. Gerakan yang diakui tidak dilakukan otomatis tidak dihitung,
+     * apa pun hasil deteksinya, supaya aturannya sama untuk semua peserta.
+     */
+    public function report(Request $request, string $token): RedirectResponse
+    {
+        $exam = $this->exam($token);
+        if ($session = $this->unreported($exam)) {
+            $rules = collect(GuidedTest::gestureKeys())->mapWithKeys(fn ($key) => ["done.$key" => 'required|in:0,1'])->all();
+            $data = $request->validate($rules, ['done.*.required' => 'Pilih Ya atau Tidak.']);
+            foreach ($session->guidedSteps as $step) {
+                if (! isset($data['done'][$step->step_key])) {
+                    continue;
+                }
+                $done = $data['done'][$step->step_key] === '1';
+                $step->update(['self_report' => $done] + ($done ? [] : ['is_valid' => false, 'invalid_reason' => GuidedTest::NOT_DONE]));
+            }
+        }
+
+        return redirect()->route('guided.done', $token);
+    }
+
+    /**
+     * Sesi peserta ini yang sudah selesai lengkap tetapi belum ditanya.
+     */
+    private function unreported(Exam $exam): ?ExamSession
+    {
+        $user = Auth::user();
+        if (! $user?->isParticipant()) {
+            return null;
+        }
+        $session = $user->examSessions()->where('exam_id', $exam->id)->with('guidedSteps')->latest('id')->first();
+
+        return $session && GuidedTest::isComplete($session) && $session->guidedSteps->whereNotNull('self_report')->isEmpty() ? $session : null;
     }
 
     private function exam(string $token): Exam

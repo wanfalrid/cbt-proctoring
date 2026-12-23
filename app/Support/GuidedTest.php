@@ -11,10 +11,25 @@ use Illuminate\Support\Collection;
  *
  * Acuan (ground truth) adalah aba-aba yang diberikan. Sebuah kejadian dianggap milik
  * suatu langkah bila waktunya berada dari awal langkah sampai GRACE_MS setelah selesai.
+ * Bila belum ada, kejadian yang sesuai pada masa aba-aba tampil juga diterima, karena
+ * peserta yang bergerak lebih awal tetap melakukan gerakan yang diminta.
  */
 class GuidedTest
 {
     public const GRACE_MS = 2000;
+
+    /** Lama aba-aba tampil sebelum bunyi mulai. Peserta kadang bergerak lebih awal pada masa ini. */
+    public const PREPARE_MS = 8000;
+
+    /** Menyiapkan foto di HP butuh waktu lebih lama (membuka kunci layar, mengangkat HP). */
+    public const PREPARE_PHOTO_MS = 20000;
+
+    public const REST_MS = 5000;
+
+    public const HELPERS = ['teman' => 'Teman', 'foto' => 'Foto di HP'];
+
+    /** Alasan baku bila peserta sendiri menyatakan tidak melakukan gerakan */
+    public const NOT_DONE = 'Peserta menyatakan tidak melakukan gerakan ini';
 
     /** hold = lama gerakan (md), expected = jenis kejadian yang seharusnya tercatat */
     public const STEPS = [
@@ -49,12 +64,39 @@ class GuidedTest
     /**
      * Konfigurasi untuk panel aba-aba di peramban.
      */
-    public static function clientSteps(): array
+    public static function clientSteps(ExamSession $session): array
     {
-        return collect(self::STEPS)->map(fn ($s, $key) => [
+        $steps = self::STEPS;
+        if (self::usesPhoto($session)) {
+            $steps['two_faces'] = [
+                'cue' => 'Angkat foto di HP ke samping wajah',
+                'wait' => 'Ambil HP dan nyalakan layarnya, jangan diangkat dulu',
+                'help' => 'Saat panel hijau, angkat HP lebih dekat ke laptop daripada wajah Anda, sampai dua wajah terlihat di kotak kamera.',
+            ] + $steps['two_faces'];
+        }
+
+        return collect($steps)->map(fn ($s, $key) => [
             'key' => $key, 'cue' => $s['cue'], 'help' => $s['help'], 'hold' => $s['hold'],
-            'opens' => $s['opens'] ?? null,
+            'wait' => $s['wait'] ?? 'Tunggu, jangan bergerak dulu', 'opens' => $s['opens'] ?? null, 'prepare' => self::prepareMs($session, $key),
         ])->values()->all();
+    }
+
+    public static function usesPhoto(ExamSession $session): bool
+    {
+        return ($session->test_info['helper'] ?? null) === 'foto';
+    }
+
+    private static function prepareMs(ExamSession $session, string $key): int
+    {
+        return $key === 'two_faces' && self::usesPhoto($session) ? self::PREPARE_PHOTO_MS : self::PREPARE_MS;
+    }
+
+    /**
+     * Langkah yang ditanyakan kepada peserta setelah uji (semua selain mengerjakan soal).
+     */
+    public static function gestureKeys(): array
+    {
+        return array_values(array_diff(array_keys(self::STEPS), ['normal', 'normal_end']));
     }
 
     /**
@@ -100,6 +142,24 @@ class GuidedTest
             });
 
             $hit = $def['expected'] ? $inside->firstWhere('event_type', $def['expected']) : null;
+            $prepareFrom = intdiv($step->started_ms - self::prepareMs($session, $key), 1000);
+            if ($def['expected'] && ! $hit) {
+                // Bergerak lebih awal: kejadian yang sesuai muncul saat aba-aba masih kuning
+                $hit = $events->first(fn ($e) => ! isset($used[$e->id]) && $e->event_type === $def['expected']
+                    && $e->client_timestamp->getTimestamp() >= $prepareFrom && $e->client_timestamp->getTimestamp() < $from);
+                if ($hit) {
+                    $used[$hit->id] = true;
+                    $inside->prepend($hit);
+                }
+            }
+            if ($key === 'two_faces' && self::usesPhoto($session)) {
+                // Mengambil dan meletakkan HP memang diminta, jadi gerakannya bukan alarm keliru
+                $restUntil = intdiv($step->ended_ms + self::REST_MS, 1000);
+                $events->filter(fn ($e) => $e->client_timestamp->getTimestamp() >= $prepareFrom && $e->client_timestamp->getTimestamp() <= $restUntil)
+                    ->each(function ($e) use (&$used) {
+                        $used[$e->id] = true;
+                    });
+            }
             $steps[$key] = [
                 'def' => $def,
                 'step' => $step,
@@ -133,7 +193,7 @@ class GuidedTest
         foreach ($sessions as $session) {
             $result = self::evaluate($session);
             $info = $session->test_info ?? [];
-            foreach ($result['steps'] as $row) {
+            foreach ($result['steps'] as $key => $row) {
                 if (! $row['step']->is_valid) {
                     continue;
                 }
@@ -147,7 +207,11 @@ class GuidedTest
                 foreach ($row['extra'] as $e) {
                     $types[$e->event_type]['fp']++;
                 }
-                foreach (self::conditions($info) as [$factor, $value]) {
+                $conditions = self::conditions($info);
+                if ($key === 'two_faces') {
+                    $conditions[] = ['Wajah kedua', self::HELPERS[$info['helper'] ?? ''] ?? 'Tidak dicatat'];
+                }
+                foreach ($conditions as [$factor, $value]) {
                     $groups[$factor][$value]['total'] = ($groups[$factor][$value]['total'] ?? 0) + 1;
                     $groups[$factor][$value]['correct'] = ($groups[$factor][$value]['correct'] ?? 0) + (int) in_array($outcome, ['TP', 'TN'], true);
                 }
@@ -171,7 +235,7 @@ class GuidedTest
             'matrix' => $matrix,
             'steps' => $steps,
             'accuracy' => $steps ? ($matrix['TP'] + $matrix['TN']) / $steps : null,
-            'groups' => $groups,
+            'groups' => array_replace(array_intersect_key(array_fill_keys(['Kacamata', 'Pencahayaan', 'Jarak duduk', 'Wajah kedua'], []), $groups), $groups),
         ];
     }
 

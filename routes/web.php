@@ -28,6 +28,7 @@ Route::prefix('uji/{token}')->name('guided.')->group(function () {
     Route::get('/', [GuidedEntryController::class, 'show'])->name('show');
     Route::post('/', [GuidedEntryController::class, 'start'])->middleware('throttle:30,1')->name('start');
     Route::get('/selesai', [GuidedEntryController::class, 'done'])->name('done');
+    Route::post('/selesai', [GuidedEntryController::class, 'report'])->name('report');
 });
 
 // Dashboard redirect based on role

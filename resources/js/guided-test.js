@@ -7,8 +7,7 @@
 (function () {
     "use strict";
 
-    const PREPARE_MS = 8000; // waktu membaca aba-aba sebelum bunyi mulai
-    const REST_MS = 5000; // jeda agar kepala kembali ke posisi normal
+    const REST_MS = 5000; // sama dengan GuidedTest::REST_MS, jeda agar kepala kembali ke posisi normal
     const TICK_MS = 100;
 
     const config = window.examConfig?.guidedTest;
@@ -139,11 +138,11 @@
             show("prepare", "Sekarang", "Kerjakan soal di bawah", step.help, { work, unit: "detik lagi ada aba-aba" });
             speak("Kerjakan soal di layar.");
         } else {
-            show("prepare", "Tunggu, jangan bergerak dulu", `Berikutnya: ${step.cue}`, step.help, { unit: "detik lagi mulai" });
-            speak(`Tunggu dulu. Berikutnya, ${step.cue}`);
+            show("prepare", step.wait, `Berikutnya: ${step.cue}`, step.help, { unit: "detik lagi mulai" });
+            speak(`${step.wait}. Berikutnya, ${step.cue}`);
         }
         el("guided-pause").hidden = work;
-        await countdown(PREPARE_MS, true, work ? step.hold : 0);
+        await countdown(step.prepare, true, work ? step.hold : 0);
         el("guided-pause").hidden = true;
 
         if (!work) show("go", "Lakukan sekarang", step.cue, step.help, { unit: step.hold > 1000 ? "detik, tahan" : "detik" });
@@ -168,6 +167,7 @@
         const done = new Set(config.done);
         el("guided-start").hidden = true;
         el("guided-legend").hidden = true;
+        el("guided-photo")?.remove();
         el("guided-dock").classList.add("is-running");
         try {
             for (const [index, step] of config.steps.entries()) {

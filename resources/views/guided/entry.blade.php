@@ -41,6 +41,7 @@
                             ['glasses', 'Sedang memakai kacamata?', ['0' => 'Tidak', '1' => 'Ya']],
                             ['lighting', 'Cahaya ruangan', ['terang' => 'Terang', 'redup' => 'Redup']],
                             ['distance', 'Jarak wajah ke laptop', ['dekat' => 'Dekat|kurang dari 50 cm', 'normal' => 'Normal|50 sampai 70 cm, sepanjang lengan', 'jauh' => 'Jauh|lebih dari 70 cm']],
+                            ['helper', 'Ada teman yang bisa bantu sebentar?', ['teman' => 'Ada|dia masuk ke kamera beberapa detik', 'foto' => 'Sendirian|pakai foto wajah di HP']],
                         ] as [$field, $label, $choices])
                             <fieldset>
                                 <legend class="label">{{ $label }}<span class="text-danger"> *</span></legend>
@@ -63,7 +64,8 @@
                 <section class="card">
                     <div class="card-header"><h2 class="section-title">Yang akan Anda lakukan</h2></div>
                     <div class="card-body space-y-3 text-sm">
-                        <p>Selama sekitar 5 menit Anda mengerjakan soal ringan dan mengikuti aba-aba di layar: menoleh, menunduk, keluar dari kamera, serta membuka tab dan jendela lain. Satu orang pendamping akan masuk ke kamera sebentar.</p>
+                        <p>Selama sekitar 5 menit Anda mengerjakan soal ringan dan mengikuti aba-aba di layar: menoleh, menunduk, keluar dari kamera, serta membuka tab dan jendela lain. Di satu langkah perlu wajah kedua: teman Anda masuk ke kamera sebentar, atau Anda mengangkat foto wajah di HP.</p>
+                        <p>Kalau sendirian, siapkan HP dengan <strong class="font-semibold">foto wajah orang lain</strong> yang menghadap depan. Foto itu hanya dilihat kamera, tidak dikirim atau disimpan.</p>
                         <p>Aplikasi membaca wajah Anda langsung di laptop ini. <strong class="font-semibold">Video dan foto tidak dikirim maupun disimpan.</strong> Yang disimpan adalah angka arah kepala, jumlah wajah, jenis kejadian, waktu aba-aba, jenis peramban, dan isian formulir ini. Nama dan email disimpan terpisah, hanya terlihat oleh pengelola pengujian, dan tidak ditulis di laporan.</p>
                     </div>
                 </section>

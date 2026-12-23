@@ -12,11 +12,11 @@ class GuidedStep extends Model
 {
     protected $table = 'langkah_uji';
 
-    protected $fillable = ['exam_session_id', 'step_key', 'started_ms', 'ended_ms', 'is_valid', 'invalid_reason'];
+    protected $fillable = ['exam_session_id', 'step_key', 'started_ms', 'ended_ms', 'is_valid', 'invalid_reason', 'self_report'];
 
     protected function casts(): array
     {
-        return ['started_ms' => 'integer', 'ended_ms' => 'integer', 'is_valid' => 'boolean'];
+        return ['started_ms' => 'integer', 'ended_ms' => 'integer', 'is_valid' => 'boolean', 'self_report' => 'boolean'];
     }
 
     public function examSession(): BelongsTo

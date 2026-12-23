@@ -185,20 +185,21 @@ class GuidedTestController extends Controller
         return response()->streamDownload(function () use ($sessions, $time, $safe) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['Peserta', 'Tanggal', 'Kacamata', 'Cahaya', 'Jarak', 'Laptop', 'Dihitung', 'Alasan peserta tidak dihitung', 'Langkah', 'Kejadian seharusnya', 'Mulai', 'Selesai', 'Kejadian tercatat', 'Hasil', 'Langkah sah', 'Alasan langkah tidak sah']);
+            fputcsv($out, ['Peserta', 'Tanggal', 'Kacamata', 'Cahaya', 'Jarak', 'Laptop', 'Wajah kedua', 'Dihitung', 'Alasan peserta tidak dihitung', 'Langkah', 'Kejadian seharusnya', 'Mulai', 'Selesai', 'Kejadian tercatat', 'Hasil', 'Kata peserta', 'Langkah sah', 'Alasan langkah tidak sah']);
             foreach ($sessions as $s) {
                 $i = $s->test_info ?? [];
-                $base = [$i['code'] ?? '-', $s->started_at->format('Y-m-d'), ! empty($i['glasses']) ? 'Ya' : 'Tidak', $i['lighting'] ?? '-', GuidedTest::distance($i), $safe($i['laptop'] ?? '-'),
+                $base = [$i['code'] ?? '-', $s->started_at->format('Y-m-d'), ! empty($i['glasses']) ? 'Ya' : 'Tidak', $i['lighting'] ?? '-', GuidedTest::distance($i), $safe($i['laptop'] ?? '-'), GuidedTest::HELPERS[$i['helper'] ?? ''] ?? '-',
                     GuidedTest::isCounted($s) ? 'Ya' : 'Tidak', $safe($i['excluded'] ?? (GuidedTest::isComplete($s) ? '' : 'Sesi belum selesai'))];
                 $list = fn ($events) => $events->map(fn ($e) => GuidedTest::TYPES[$e->event_type].' '.$e->client_timestamp->format('H:i:s'))->implode('; ');
                 $eval = GuidedTest::evaluate($s);
                 foreach ($eval['steps'] as $row) {
                     fputcsv($out, [...$base, $row['def']['label'], GuidedTest::TYPES[$row['def']['expected']] ?? 'Tidak ada',
                         $time($row['step']->started_ms), $time($row['step']->ended_ms), $list($row['events']), $row['outcome'],
+                        ['Tidak ditanya', 'Tidak dilakukan', 'Dilakukan'][$row['step']->self_report === null ? 0 : 1 + (int) $row['step']->self_report],
                         $row['step']->is_valid ? 'Ya' : 'Tidak', $safe($row['step']->invalid_reason)]);
                 }
                 if ($eval['outside']->isNotEmpty()) {
-                    fputcsv($out, [...$base, 'Di sela langkah', 'Tidak ada', '', '', $list($eval['outside']), 'FP', 'Ya', '']);
+                    fputcsv($out, [...$base, 'Di sela langkah', 'Tidak ada', '', '', $list($eval['outside']), 'FP', '', 'Ya', '']);
                 }
             }
             fclose($out);

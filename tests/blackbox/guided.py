@@ -2,7 +2,7 @@
 
 Kamera Chrome diganti video kepala 3D yang mengikuti jadwal aba-aba (klik mulai pada detik ke-20).
 Jalankan: php artisan migrate:fresh --seed; php artisan serve;
-          python3 tests/blackbox/guided.py /tmp/pose/guided.mjpeg /tmp/guided
+          python3 tests/blackbox/guided.py VIDEO FOLDER_GAMBAR [teman|foto]
 """
 import asyncio
 import sys
@@ -10,6 +10,7 @@ import sys
 from playwright.async_api import async_playwright
 
 BASE, VIDEO, OUT = "http://localhost:8000", sys.argv[1], sys.argv[2]
+HELPER = sys.argv[3] if len(sys.argv) > 3 else "teman"
 LEAD = 20
 INIT = """(() => {
   const md = navigator.mediaDevices, original = md.getUserMedia.bind(md);
@@ -63,7 +64,7 @@ async def main():
         await page.wait_for_selector("text=Kamera dan deteksi wajah siap", timeout=60000)
         await page.fill("#name", "Budi Santoso")
         await page.fill("#laptop", "Asus Vivobook 14")
-        for field, value in (("glasses", "0"), ("lighting", "terang"), ("distance", "normal")):
+        for field, value in (("glasses", "0"), ("lighting", "terang"), ("distance", "normal"), ("helper", HELPER)):
             await page.click(f"label:has(input[name='{field}'][value='{value}'])")
         assert await page.is_disabled("#start-btn"), "Tombol aktif sebelum persetujuan"
         for box in await page.locator("#consent-form input[type=checkbox]").all():
@@ -93,13 +94,23 @@ async def main():
         await phase("rest", "hadap layar")
         await page.wait_for_timeout(700)
         await page.screenshot(path=f"{OUT}/6b_berhenti.png")
+        if HELPER == "foto":
+            await phase("prepare", "Angkat foto di HP")
+            await page.wait_for_timeout(2000)
+            await page.screenshot(path=f"{OUT}/6c_foto.png")
         for cue, tab in (("Buka tab", True), ("Buka jendela", False)):
             await phase("go", cue)
             await page.wait_for_timeout(700)
             await page.evaluate("(t) => window.__away(t, true)", tab)
             await page.wait_for_timeout(6500)
             await page.evaluate("(t) => window.__away(t, false)", tab)
-        await page.wait_for_url("**/selesai", timeout=120000)
+        await page.wait_for_url("**/selesai", timeout=150000)
+        await page.wait_for_selector("text=Satu pertanyaan terakhir")
+        for value in await page.locator("input[type=radio][value='1']").all():
+            await value.locator("xpath=..").click()
+        await page.screenshot(path=f"{OUT}/8b_pertanyaan.png", full_page=True)
+        await page.click("text=Selesai >> nth=-1")
+        await page.wait_for_selector("text=P01")
         await page.screenshot(path=f"{OUT}/9_selesai.png")
 
         await dosen.reload()
@@ -108,7 +119,7 @@ async def main():
         await dosen.wait_for_load_state("networkidle")
         await dosen.screenshot(path=f"{OUT}/8_rincian.png", full_page=True)
         for row in await dosen.locator("tbody tr").all():
-            print(" | ".join(" ".join(c.split()) for c in (await row.locator("td").all_inner_texts())[:5]))
+            print(" | ".join(" ".join(c.split()) for c in (await row.locator("td").all_inner_texts())[:6]))
         await browser.close()
 
 

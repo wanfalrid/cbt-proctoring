@@ -11,10 +11,11 @@
     </x-page-header>
 
     @if ($session->participant || ! empty($info['laptop']))
-        <dl class="card mb-6 grid gap-x-8 gap-y-3 px-5 py-4 text-sm sm:grid-cols-4">
+        <dl class="card mb-6 grid gap-x-8 gap-y-3 px-5 py-4 text-sm sm:grid-cols-5">
             <div><dt class="text-muted">Nama</dt><dd class="font-medium">{{ $session->participant?->name ?? 'Sudah dihapus' }}</dd></div>
             <div><dt class="text-muted">Email</dt><dd class="font-medium break-all">{{ $session->participant?->email ?? '-' }}</dd></div>
             <div><dt class="text-muted">Laptop</dt><dd class="font-medium">{{ $info['laptop'] ?? '-' }}</dd></div>
+            <div><dt class="text-muted">Wajah kedua</dt><dd class="font-medium">{{ \App\Support\GuidedTest::HELPERS[$info['helper'] ?? ''] ?? 'Tidak dicatat' }}</dd></div>
             <div><dt class="text-muted">Persetujuan</dt><dd class="font-medium">{{ $session->participant?->consented_at?->translatedFormat('d M Y, H:i') ?? '-' }}</dd></div>
         </dl>
     @endif
@@ -30,7 +31,7 @@
         </div>
         <div class="overflow-x-auto">
             <table class="table">
-                <thead><tr><th>Langkah</th><th>Seharusnya</th><th>Tercatat</th><th>Hasil</th><th>Keabsahan</th></tr></thead>
+                <thead><tr><th>Langkah</th><th>Seharusnya</th><th>Tercatat</th><th>Hasil</th><th>Kata peserta</th><th>Keabsahan</th></tr></thead>
                 <tbody>
                     @foreach (array_values($evaluation['steps']) as $n => $row)
                         <tr @class(['opacity-60' => ! $row['step']->is_valid])>
@@ -44,6 +45,7 @@
                                 @endforelse
                             </td>
                             <td><x-badge :tone="$labels[$row['outcome']][1]">{{ $labels[$row['outcome']][0] }}</x-badge></td>
+                            <td class="text-[13px] text-muted">{{ $row['step']->self_report === null ? '-' : ($row['step']->self_report ? 'Dilakukan' : 'Tidak dilakukan') }}</td>
                             <td>
                                 <form method="POST" action="{{ route('supervisor.guided.step.update', $row['step']) }}" class="flex items-center gap-2"
                                     @if ($row['step']->is_valid) onsubmit="const r = prompt('Kenapa langkah ini tidak sah? Alasan ikut tersimpan di CSV.'); if (!r?.trim()) return false; this.reason.value = r.trim();" @endif>

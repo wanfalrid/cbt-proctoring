@@ -32,7 +32,7 @@ class GuidedTestTest extends TestCase
 
     private const FORM = [
         'name' => 'Budi Santoso', 'email' => 'budi@contoh.id', 'laptop' => 'Asus Vivobook', 'glasses' => '1', 'lighting' => 'terang',
-        'distance' => 'normal', 'camera_granted' => 1, 'consent_voluntary' => 1, 'consent_data' => 1, 'consent_stop' => 1,
+        'distance' => 'normal', 'helper' => 'teman', 'camera_granted' => 1, 'consent_voluntary' => 1, 'consent_data' => 1, 'consent_stop' => 1,
     ];
 
     /** Peserta baru di laptop lain: tanpa login sama sekali */
@@ -148,7 +148,7 @@ class GuidedTestTest extends TestCase
     {
         $this->flushSession();
         $this->app['auth']->forgetGuards();
-        foreach (['name', 'laptop', 'glasses', 'lighting', 'distance', 'consent_voluntary', 'consent_data', 'consent_stop'] as $field) {
+        foreach (['name', 'laptop', 'glasses', 'lighting', 'distance', 'helper', 'consent_voluntary', 'consent_data', 'consent_stop'] as $field) {
             $this->post(route('guided.start', $this->exam->guided_token), array_diff_key(self::FORM, [$field => 0]))->assertSessionHasErrors($field);
         }
         $this->assertSame(0, ExamSession::count());
@@ -183,6 +183,8 @@ class GuidedTestTest extends TestCase
 
         $this->perform($session, self::PERFECT);
         $this->actingAs($session->user)->get(route('student.exams.result', $session))->assertRedirect(route('guided.done', $this->exam->guided_token));
+        $this->get(route('guided.done', $this->exam->guided_token))->assertOk()->assertSee('Satu pertanyaan terakhir');
+        $this->answer([])->assertRedirect();
         $this->get(route('guided.done', $this->exam->guided_token))->assertOk()->assertSee('P01');
         $this->assertGuest();
         $this->get(route('guided.done', $this->exam->guided_token))->assertOk()->assertSee('P01'); // muat ulang
@@ -224,6 +226,65 @@ class GuidedTestTest extends TestCase
             $this->assertDatabaseCount($table, $left);
         }
         $this->assertNotNull($keep->fresh());
+    }
+
+    /** Jawaban peserta setelah uji; $skipped = gerakan yang diakui tidak dilakukan */
+    private function answer(array $skipped)
+    {
+        $done = collect(GuidedTest::gestureKeys())->mapWithKeys(fn ($k) => [$k => in_array($k, $skipped, true) ? '0' : '1'])->all();
+
+        return $this->post(route('guided.report', $this->exam->guided_token), ['done' => $done]);
+    }
+
+    public function test_steps_the_participant_did_not_do_are_not_counted_whatever_the_result(): void
+    {
+        $session = $this->start();
+        $this->perform($session, array_merge(self::PERFECT, ['look_left' => []]));
+        $this->assertSame(['TP' => 6, 'FN' => 1, 'FP' => 0, 'TN' => 4], $this->summary()['matrix']);
+
+        $this->actingAs($session->user)->post(route('guided.report', $this->exam->guided_token), [])->assertSessionHasErrors('done.tab');
+        $this->answer(['look_left', 'down'])->assertSessionHasNoErrors(); // satu terlewat, satu terdeteksi
+        $this->assertSame(['TP' => 5, 'FN' => 0, 'FP' => 0, 'TN' => 4], $this->summary()['matrix']);
+        $this->answer(['tab']); // jawaban kedua diabaikan
+        $this->assertSame(9, $this->summary()['steps']);
+
+        $this->actingAs($this->dosen)->get(route('supervisor.guided.session', $session))->assertOk()->assertSee(GuidedTest::NOT_DONE);
+        $this->assertStringContainsString('Tidak dilakukan', $this->get(route('supervisor.guided.export', $this->exam))->streamedContent());
+    }
+
+    public function test_photo_on_phone_changes_the_cue_and_is_reported_separately(): void
+    {
+        $this->perform($this->start(), self::PERFECT);
+        $photo = $this->start(['helper' => 'foto']);
+        $this->actingAs($photo->user)->get(route('student.exams.take', $photo))->assertOk()->assertSee('Angkat foto di HP')->assertSee('Siapkan HP sekarang');
+        // Menunduk mengambil HP sebelum hijau bukan alarm keliru, dan foto yang terangkat lebih awal tetap dihitung
+        $this->perform($photo, array_merge(self::PERFECT, ['two_faces' => [[-15, 'look_down'], [-4, 'multi_face']]]));
+
+        $r = $this->summary();
+        $this->assertSame(['TP' => 14, 'FN' => 0, 'FP' => 0, 'TN' => 8], $r['matrix']);
+        $this->assertSame(0, $r['all']['fp']);
+        $this->assertSame(['Teman' => ['total' => 1, 'correct' => 1], 'Foto di HP' => ['total' => 1, 'correct' => 1]], $r['groups']['Wajah kedua']);
+    }
+
+    public function test_early_movement_counts_only_during_its_own_cue(): void
+    {
+        $this->perform($this->start(), array_merge(self::PERFECT, [
+            'look_left' => [[-3, 'look_away']],   // bergerak saat masih kuning
+            'look_right' => [[-30, 'look_away']], // jauh sebelum aba-aba: tetap terlewat dan alarm keliru
+        ]));
+        $r = $this->summary();
+        $this->assertSame(['TP' => 6, 'FN' => 1, 'FP' => 0, 'TN' => 4], $r['matrix']);
+        $this->assertSame(1, $r['types']['look_away']['fp']);
+    }
+
+    public function test_sessions_from_before_the_helper_question_still_work(): void
+    {
+        $session = $this->start();
+        $session->update(['test_info' => array_diff_key($session->test_info, ['helper' => 0])]);
+        $this->perform($session->fresh(), self::PERFECT);
+        $this->assertSame(['Tidak dicatat' => ['total' => 1, 'correct' => 1]], $this->summary()['groups']['Wajah kedua']);
+        $this->actingAs($this->dosen)->get(route('supervisor.guided.results', $this->exam))->assertOk()->assertSee('Tidak dicatat');
+        $this->get(route('supervisor.guided.session', $session))->assertOk();
     }
 
     public function test_access_is_restricted(): void
