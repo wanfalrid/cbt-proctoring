@@ -66,7 +66,7 @@ class Exam extends Model
      */
     public function scopeVisibleTo($query, User $user)
     {
-        return $query->where(function ($q) use ($user) {
+        return $query->where('is_guided_test', false)->where(function ($q) use ($user) {
             $q->whereNull('course_id')
                 ->orWhereIn('course_id', $user->enrolledCourses()->pluck('kelas.id'));
         });

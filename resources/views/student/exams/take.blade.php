@@ -29,7 +29,7 @@
                 <span>Tersambung</span>
             </div>
 
-            <button id="submit-btn" type="button" onclick="submitExam()" class="btn btn-primary" disabled>Kumpulkan</button>
+            <button id="submit-btn" type="button" onclick="submitExam()" class="btn btn-primary {{ $exam->is_guided_test ? 'hidden' : '' }}" disabled>Kumpulkan</button>
         </div>
     </header>
 
@@ -102,7 +102,7 @@
                             <button type="button" onclick="goToQuestion({{ $index + 1 }})" class="btn btn-secondary">
                                 Berikutnya <x-icon name="chevron-right" :size="16" />
                             </button>
-                        @else
+                        @elseif (! $exam->is_guided_test)
                             <button type="button" onclick="submitExam()" class="btn btn-primary">Kumpulkan jawaban</button>
                         @endif
                     </div>

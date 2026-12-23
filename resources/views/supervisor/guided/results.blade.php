@@ -12,8 +12,33 @@
         @endif
     </x-page-header>
 
+    <section class="card mb-8">
+        <div class="card-header">
+            <h2 class="section-title">Link peserta</h2>
+            <form method="POST" action="{{ route('supervisor.guided.link', $exam) }}">@csrf @method('PATCH')
+                <button class="btn btn-sm btn-ghost">{{ $exam->is_active ? 'Tutup link' : 'Buka link' }}</button>
+            </form>
+        </div>
+        <div class="card-body space-y-4 text-sm">
+            @if ($exam->isAvailable())
+                <p class="text-muted">Peserta membukanya di laptop masing-masing, tanpa login. Kode P01, P02, dan seterusnya dibuat otomatis.</p>
+                @foreach (['Untuk peserta' => route('guided.show', $exam->guided_token), 'Untuk uji coba, tidak dihitung' => route('guided.show', [$exam->guided_token, 'coba' => 1])] as $label => $url)
+                    <div>
+                        <label class="label" for="link-{{ $loop->index }}">{{ $label }}</label>
+                        <div class="flex gap-2">
+                            <input id="link-{{ $loop->index }}" class="input" readonly value="{{ $url }}" onclick="this.select()">
+                            <button type="button" class="btn btn-secondary shrink-0" onclick="navigator.clipboard?.writeText(this.previousElementSibling.value); this.previousElementSibling.select(); this.textContent = 'Tersalin'">Salin</button>
+                        </div>
+                    </div>
+                @endforeach
+            @else
+                <p class="text-muted">Link sedang ditutup, jadi peserta baru tidak bisa mulai. Hasil yang sudah ada tidak berubah.</p>
+            @endif
+        </div>
+    </section>
+
     @if ($sessions->isEmpty())
-        <div class="card"><x-empty-state icon="users" title="Belum ada peserta" text="Di laptop peserta, masuk dengan satu akun mahasiswa, buka menu Ujian, lalu mulai uji ini. Akun yang sama bisa dipakai bergantian, cukup ganti kode peserta." /></div>
+        <div class="card"><x-empty-state icon="users" title="Belum ada peserta" text="Bagikan link di atas. Hasil muncul di sini setelah peserta selesai." /></div>
     @else
         <div class="grid grid-cols-2 gap-4 lg:grid-cols-5">
             <x-stat label="Peserta dihitung" :value="$counted->count()" :hint="'dari '.$sessions->count().' sesi'" />
@@ -83,8 +108,8 @@
                         @foreach ($sessions as $s)
                             @php $info = $s->test_info ?? []; $eval = $evaluations[$s->id]; $isCounted = $counted->contains('id', $s->id); @endphp
                             <tr>
-                                <td class="font-medium whitespace-nowrap">{{ $info['code'] ?? '-' }}</td>
-                                <td class="text-[13px] whitespace-nowrap text-muted">{{ ! empty($info['glasses']) ? 'Kacamata' : 'Tanpa kacamata' }}, {{ $info['lighting'] ?? '-' }}, {{ $info['distance_cm'] ?? '-' }} cm</td>
+                                <td class="whitespace-nowrap"><div class="font-medium">{{ $info['code'] ?? '-' }}</div><div class="text-[13px] text-muted">{{ $s->participant?->name }}</div></td>
+                                <td class="text-[13px] whitespace-nowrap text-muted">{{ ! empty($info['glasses']) ? 'Kacamata' : 'Tanpa kacamata' }}, {{ $info['lighting'] ?? '-' }}, {{ strtolower(strtok(\App\Support\GuidedTest::distance($info), ',')) }}</td>
                                 <td>
                                     <div class="flex gap-1">
                                         @foreach (array_values($steps) as $n => $def)
@@ -109,6 +134,10 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3 text-[13px] text-muted">
+                <span>Nama dan email hanya terlihat di sini. Hasil dan CSV memakai kode saja.</span>
+                <x-confirm-delete :action="route('supervisor.guided.identities.destroy', $exam)" message="Hapus nama dan email semua peserta? Hasil uji tetap ada, tetapi nama tidak bisa dikembalikan." label="Hapus semua nama dan email" />
             </div>
         </section>
     @endif

@@ -141,7 +141,7 @@
                     <tr><td class="py-2">09:41:08</td><td class="text-right">−31,5°</td><td class="text-right">4,0°</td><td class="text-right">1</td><td class="text-right text-warning">menoleh</td></tr>
                 </tbody>
             </table>
-            <p class="mt-4 text-[13px] text-muted">Deteksi wajah berjalan dengan MediaPipe di browser mahasiswa. Video tidak dikirim; cuplikan gambar hanya diambil saat terjadi pelanggaran, sesuai persetujuan mahasiswa.</p>
+            <p class="mt-4 text-[13px] text-muted">Deteksi wajah berjalan dengan MediaPipe di browser mahasiswa. Video dan foto tidak dikirim ke server.</p>
         </div>
     </div>
 </div>

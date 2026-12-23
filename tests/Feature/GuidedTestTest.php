@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Exam;
 use App\Models\ExamSession;
 use App\Models\GuidedStep;
+use App\Models\TestParticipant;
 use App\Models\User;
 use App\Support\GuidedTest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -29,12 +30,18 @@ class GuidedTestTest extends TestCase
         $this->exam = Exam::firstOrFail();
     }
 
-    private function start(string $code): ExamSession
+    private const FORM = [
+        'name' => 'Budi Santoso', 'email' => 'budi@contoh.id', 'laptop' => 'Asus Vivobook', 'glasses' => '1', 'lighting' => 'terang',
+        'distance' => 'normal', 'camera_granted' => 1, 'consent_voluntary' => 1, 'consent_data' => 1, 'consent_stop' => 1,
+    ];
+
+    /** Peserta baru di laptop lain: tanpa login sama sekali */
+    private function start(array $form = [], array $query = []): ExamSession
     {
-        $this->travel(1)->seconds();
-        $this->actingAs($this->student)->post(route('student.exams.start', $this->exam), [
-            'code' => $code, 'glasses' => 1, 'lighting' => 'terang', 'distance_cm' => 60, 'camera_granted' => 1,
-        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->flushSession();
+        $this->app['auth']->forgetGuards();
+        $this->post(route('guided.start', [$this->exam->guided_token] + $query), $form + self::FORM)
+            ->assertSessionHasNoErrors()->assertRedirect();
 
         return ExamSession::latest('id')->first();
     }
@@ -45,17 +52,17 @@ class GuidedTestTest extends TestCase
         $base = now()->startOfSecond();
         foreach (array_keys(GuidedTest::STEPS) as $i => $key) {
             $at = $base->copy()->addMinutes($i);
-            $this->actingAs($this->student)->postJson(route('student.exams.step', $session), [
+            $this->actingAs($session->user)->postJson(route('student.exams.step', $session), [
                 'step_key' => $key, 'started_ms' => $at->getTimestampMs() + 400,
                 'ended_ms' => $at->getTimestampMs() + 400 + min(GuidedTest::STEPS[$key]['hold'], 6000),
             ])->assertOk();
             foreach ($events[$key] ?? [] as [$sec, $type]) {
-                $this->actingAs($this->student)->postJson(route('api.proctoring.event', $session), [
+                $this->actingAs($session->user)->postJson(route('api.proctoring.event', $session), [
                     'client_timestamp' => $at->copy()->addSeconds($sec)->utc()->toISOString(), 'event_type' => $type, 'severity' => 'warning',
                 ])->assertOk();
             }
         }
-        $this->actingAs($this->student)->postJson(route('student.exams.submit', $session))->assertOk();
+        $this->actingAs($session->user)->postJson(route('student.exams.submit', $session))->assertOk();
     }
 
     private const PERFECT = [
@@ -70,7 +77,7 @@ class GuidedTestTest extends TestCase
 
     public function test_perfect_run_gives_full_marks(): void
     {
-        $this->perform($this->start('P01'), self::PERFECT);
+        $this->perform($this->start(), self::PERFECT);
         $r = $this->summary();
 
         $this->assertSame(['TP' => 7, 'FN' => 0, 'FP' => 0, 'TN' => 4], $r['matrix']);
@@ -82,7 +89,7 @@ class GuidedTestTest extends TestCase
 
     public function test_misses_wrong_types_and_stray_alarms_are_counted(): void
     {
-        $this->perform($this->start('P01'), array_merge(self::PERFECT, [
+        $this->perform($this->start(), array_merge(self::PERFECT, [
             'look_left' => [],                                             // terlewat
             'look_quick' => [[1, 'look_away']],                            // alarm keliru di langkah normal
             'leave' => [[2, 'look_away'], [3, 'face_missing']],            // terdeteksi, ditambah alarm jenis lain
@@ -100,7 +107,7 @@ class GuidedTestTest extends TestCase
 
     public function test_invalid_step_and_excluded_participant_need_a_reason(): void
     {
-        $session = $this->start('P01');
+        $session = $this->start();
         $this->perform($session, array_merge(self::PERFECT, ['look_left' => []]));
         $step = GuidedStep::where('step_key', 'look_left')->first();
 
@@ -116,39 +123,121 @@ class GuidedTestTest extends TestCase
         $csv = $this->get(route('supervisor.guided.export', $this->exam))->assertOk()->streamedContent();
         $this->assertStringContainsString('Uji coba', $csv);
         $this->assertStringContainsString('Peserta tidak menoleh', $csv);
+        $this->assertStringContainsString('Asus Vivobook', $csv);
+        $this->assertStringNotContainsString('Budi', $csv);
+        $this->assertStringNotContainsString('budi@', $csv);
     }
 
-    public function test_one_account_serves_many_participants_without_affecting_grades(): void
+    public function test_participants_enter_without_login_and_run_side_by_side(): void
     {
-        $this->perform($this->start('P01'), self::PERFECT);
-        $this->actingAs($this->student)->get(route('student.exams.available'))->assertOk()->assertSee('Mulai ujian');
-        $this->post(route('student.exams.start', $this->exam), ['code' => 'p01', 'glasses' => 0, 'lighting' => 'redup', 'distance_cm' => 60])
-            ->assertSessionHasErrors('code');
+        $this->get(route('guided.show', $this->exam->guided_token))->assertOk()->assertSee('akun lain'); // masih login sebagai dosen
+        $first = $this->start();
+        $second = $this->start(['name' => 'Siti', 'email' => null]);
 
-        $second = $this->start('P02');
-        $third = $this->start('P03'); // P02 ditinggalkan
-        $this->assertTrue($this->start('P03')->is($third)); // klik ganda tidak membuat sesi baru
-        $this->assertSame('abandoned', $second->fresh()->status);
-        $this->assertSame('in_progress', $third->status);
-        $this->assertSame(0, $this->student->gradedSessions()->count());
-        $this->get(route('student.exams.take', $third))->assertOk()->assertSee('guided-panel')->assertSee('peserta P03');
-        $this->get(route('student.exams.consent', $this->exam))->assertOk()->assertSee('P03');
-        $this->get(route('student.dashboard'))->assertOk();
-        $this->get(route('student.grades'))->assertOk();
+        $this->assertSame(['P01', 'P02'], TestParticipant::orderBy('id')->pluck('code')->all());
+        $this->assertSame('in_progress', $first->fresh()->status);
+        $this->assertNotSame($first->user_id, $second->user_id);
+        $this->assertNull($second->ip_address);
+        $this->assertNotNull($second->participant->consented_at);
+        $this->assertStringNotContainsString('Siti', $second->user->name.json_encode($second->test_info));
+        $this->actingAs($second->user)->get(route('student.exams.take', $second))->assertOk()->assertSee('guided-panel')->assertSee('peserta P02');
+        $this->get(route('student.exams.take', $first))->assertForbidden();
+    }
+
+    public function test_every_consent_and_field_is_required_except_email(): void
+    {
+        $this->flushSession();
+        $this->app['auth']->forgetGuards();
+        foreach (['name', 'laptop', 'glasses', 'lighting', 'distance', 'consent_voluntary', 'consent_data', 'consent_stop'] as $field) {
+            $this->post(route('guided.start', $this->exam->guided_token), array_diff_key(self::FORM, [$field => 0]))->assertSessionHasErrors($field);
+        }
+        $this->assertSame(0, ExamSession::count());
+    }
+
+    public function test_trial_link_and_closed_link(): void
+    {
+        $trial = $this->start([], ['coba' => 1]);
+        $this->perform($trial, self::PERFECT);
+        $this->assertSame('UC01', $trial->test_info['code']);
+        $this->assertSame(0, $this->summary()['steps']);
+        $this->assertSame('P01', $this->start()->test_info['code']);
+
+        $this->actingAs($this->dosen)->patch(route('supervisor.guided.link', $this->exam))->assertRedirect();
+        $this->flushSession();
+        $this->app['auth']->forgetGuards();
+        $this->get(route('guided.show', $this->exam->guided_token))->assertOk()->assertSee('sudah ditutup');
+        $this->post(route('guided.start', $this->exam->guided_token), self::FORM)->assertForbidden();
+        $this->get(route('guided.show', 'ngawur'))->assertNotFound();
+    }
+
+    public function test_participant_cannot_open_anything_else(): void
+    {
+        $session = $this->start();
+        $this->actingAs($session->user);
+        foreach (['student.dashboard', 'student.exams.available', 'profile.edit', 'dashboard', 'supervisor.exams.index', 'admin.users.index'] as $name) {
+            $this->get(route($name))->assertRedirect(route('guided.done', $this->exam->guided_token));
+        }
+        $this->delete(route('profile.destroy'))->assertRedirect();
+        $this->assertNotNull($session->user->fresh());
+        $this->get(route('guided.done', $this->exam->guided_token))->assertRedirect(route('student.exams.take', $session)); // belum selesai
+
+        $this->perform($session, self::PERFECT);
+        $this->actingAs($session->user)->get(route('student.exams.result', $session))->assertRedirect(route('guided.done', $this->exam->guided_token));
+        $this->get(route('guided.done', $this->exam->guided_token))->assertOk()->assertSee('P01');
+        $this->assertGuest();
+        $this->get(route('guided.done', $this->exam->guided_token))->assertOk()->assertSee('P01'); // muat ulang
+    }
+
+    public function test_guided_exam_is_hidden_from_students_and_admin_user_list(): void
+    {
+        $this->start();
+        $this->actingAs($this->student)->get(route('student.exams.available'))->assertOk()->assertDontSee('Uji Terpandu');
+        $this->get(route('student.dashboard'))->assertOk()->assertDontSee('Uji Terpandu');
+        $this->get(route('student.exams.consent', $this->exam))->assertForbidden();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)->get(route('admin.users.index'))->assertOk()->assertDontSee('uji.invalid');
+        $this->get(route('admin.dashboard'))->assertOk()->assertDontSee('uji.invalid');
+    }
+
+    public function test_identities_can_be_erased_without_losing_results(): void
+    {
+        $this->perform($this->start(), self::PERFECT);
+        $this->actingAs($this->dosen)->get(route('supervisor.guided.results', $this->exam))->assertSee('Budi Santoso');
+        $lain = User::factory()->create(['role' => 'supervisor']);
+        $this->actingAs($lain)->delete(route('supervisor.guided.identities.destroy', $this->exam))->assertForbidden();
+        $this->actingAs($this->dosen)->delete(route('supervisor.guided.identities.destroy', $this->exam))->assertRedirect();
+        $this->assertNull(TestParticipant::first()->name);
+        $this->assertSame(11, $this->summary()['steps']);
+        $this->get(route('supervisor.guided.results', $this->exam))->assertOk()->assertDontSee('Budi');
+    }
+
+    public function test_participant_data_can_be_deleted_on_request(): void
+    {
+        $keep = $this->start();
+        $session = $this->start();
+        $this->perform($session, self::PERFECT);
+        $this->actingAs($this->student)->delete(route('supervisor.guided.session.destroy', $session))->assertForbidden();
+        $this->actingAs($this->dosen)->delete(route('supervisor.guided.session.destroy', $session))->assertRedirect();
+
+        $this->assertNull(User::find($session->user_id));
+        foreach (['sesi_ujian' => 1, 'langkah_uji' => 0, 'kejadian_pemantauan' => 0, 'peserta_uji' => 1] as $table => $left) {
+            $this->assertDatabaseCount($table, $left);
+        }
+        $this->assertNotNull($keep->fresh());
     }
 
     public function test_access_is_restricted(): void
     {
-        $session = $this->start('P01');
+        $session = $this->start();
         $payload = ['step_key' => 'normal', 'started_ms' => 1000, 'ended_ms' => 2000];
         $other = User::factory()->create(['role' => 'student']);
         $this->actingAs($other)->postJson(route('student.exams.step', $session), $payload)->assertForbidden();
-        $this->actingAs($this->student)->postJson(route('student.exams.step', $session), ['step_key' => 'ngawur'] + $payload)->assertStatus(422);
+        $this->actingAs($session->user)->postJson(route('student.exams.step', $session), ['step_key' => 'ngawur'] + $payload)->assertStatus(422);
         $this->postJson(route('student.exams.step', $session), $payload)->assertOk();
         $this->postJson(route('student.exams.step', $session), ['started_ms' => 5000, 'ended_ms' => 9000] + $payload)->assertOk();
         $this->assertSame(1000, GuidedStep::first()->started_ms);
 
-        $this->get(route('supervisor.guided.results', $this->exam))->assertStatus(403);
+        $this->actingAs($this->student)->get(route('supervisor.guided.results', $this->exam))->assertForbidden();
         $lain = User::factory()->create(['role' => 'supervisor']);
         $this->actingAs($lain)->get(route('supervisor.guided.results', $this->exam))->assertForbidden();
         $this->get(route('supervisor.guided.session', $session))->assertForbidden();

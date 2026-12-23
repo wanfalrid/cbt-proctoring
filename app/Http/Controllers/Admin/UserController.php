@@ -17,7 +17,8 @@ class UserController extends Controller
         $role = $request->query('role');
         $search = trim((string) $request->query('q'));
 
-        $users = User::query()
+        // Akun sementara peserta uji tidak dikelola dari sini
+        $users = User::where('role', '!=', 'participant')
             ->when(in_array($role, array_keys(User::roleLabels())), fn ($q) => $q->where('role', $role))
             ->when($search !== '', function ($q) use ($search) {
                 $q->where(function ($q) use ($search) {
@@ -31,7 +32,7 @@ class UserController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        $counts = User::selectRaw('role, count(*) as total')->groupBy('role')->pluck('total', 'role');
+        $counts = User::where('role', '!=', 'participant')->selectRaw('role, count(*) as total')->groupBy('role')->pluck('total', 'role');
 
         return view('admin.users.index', compact('users', 'role', 'search', 'counts'));
     }

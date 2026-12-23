@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin;
 use App\Http\Controllers\ExamController;
 use App\Http\Controllers\ExamSessionController;
+use App\Http\Controllers\GuidedEntryController;
 use App\Http\Controllers\GuidedTestController;
 use App\Http\Controllers\Lecturer;
 use App\Http\Controllers\MaterialDownloadController;
@@ -20,6 +21,13 @@ use Illuminate\Support\Facades\Route;
 // Public landing page
 Route::get('/', function () {
     return view('welcome');
+});
+
+// Uji terpandu: dibuka peserta lewat link, tanpa login
+Route::prefix('uji/{token}')->name('guided.')->group(function () {
+    Route::get('/', [GuidedEntryController::class, 'show'])->name('show');
+    Route::post('/', [GuidedEntryController::class, 'start'])->middleware('throttle:30,1')->name('start');
+    Route::get('/selesai', [GuidedEntryController::class, 'done'])->name('done');
 });
 
 // Dashboard redirect based on role
@@ -94,7 +102,10 @@ Route::middleware(['auth', 'supervisor'])->prefix('supervisor')->name('superviso
     Route::get('/uji-terpandu/{exam}', [GuidedTestController::class, 'results'])->name('guided.results');
     Route::get('/uji-terpandu/{exam}/export', [GuidedTestController::class, 'export'])->name('guided.export');
     Route::get('/uji-terpandu/sesi/{session}', [GuidedTestController::class, 'session'])->name('guided.session');
+    Route::patch('/uji-terpandu/{exam}/link', [GuidedTestController::class, 'toggleLink'])->name('guided.link');
+    Route::delete('/uji-terpandu/{exam}/identitas', [GuidedTestController::class, 'forgetIdentities'])->name('guided.identities.destroy');
     Route::patch('/uji-terpandu/sesi/{session}', [GuidedTestController::class, 'updateSession'])->name('guided.session.update');
+    Route::delete('/uji-terpandu/sesi/{session}', [GuidedTestController::class, 'destroySession'])->name('guided.session.destroy');
     Route::patch('/uji-terpandu/langkah/{step}', [GuidedTestController::class, 'updateStep'])->name('guided.step.update');
 
     // Monitoring

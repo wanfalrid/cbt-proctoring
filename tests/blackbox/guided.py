@@ -1,4 +1,4 @@
-"""Uji ujung ke ujung Uji Terpandu: dosen membuat uji, peserta menjalankannya, hasil keluar sendiri.
+"""Uji ujung ke ujung Uji Terpandu: dosen membuat uji, peserta membuka link tanpa login, hasil keluar sendiri.
 
 Kamera Chrome diganti video kepala 3D yang mengikuti jadwal aba-aba (klik mulai pada detik ke-20).
 Jalankan: php artisan migrate:fresh --seed; php artisan serve;
@@ -47,7 +47,7 @@ async def main():
         await dosen.click("text=Buat uji terpandu")
         await dosen.wait_for_url("**/uji-terpandu/*")
         await dosen.screenshot(path=f"{OUT}/2_kosong.png")
-        exam = dosen.url.rsplit("/", 1)[-1]
+        link = await dosen.input_value("#link-0")
 
         ctx = await browser.new_context(viewport=view, timezone_id="Asia/Jakarta")
         await ctx.add_init_script(INIT)
@@ -57,15 +57,17 @@ async def main():
             await route.fulfill(path=f"/tmp/bb/mp/{name}", headers={"Access-Control-Allow-Origin": "*"})
 
         await ctx.route("**cdn.jsdelivr.net/**", cdn)
-        page = await login(ctx, "alice@example.com")
+        page = await ctx.new_page()
         page.on("console", lambda m: m.type == "error" and print("console:", m.text))
-        await page.goto(f"{BASE}/student/exams/{exam}/consent")
+        await page.goto(link)
         await page.wait_for_selector("text=Kamera dan deteksi wajah siap", timeout=60000)
-        await page.fill("#code", "P01")
-        await page.select_option("#glasses", "0")
-        await page.select_option("#lighting", "terang")
-        await page.fill("#distance_cm", "60")
-        await page.check("#consent-checkbox")
+        await page.fill("#name", "Budi Santoso")
+        await page.fill("#laptop", "Asus Vivobook 14")
+        for field, value in (("glasses", "0"), ("lighting", "terang"), ("distance", "normal")):
+            await page.click(f"label:has(input[name='{field}'][value='{value}'])")
+        assert await page.is_disabled("#start-btn"), "Tombol aktif sebelum persetujuan"
+        for box in await page.locator("#consent-form input[type=checkbox]").all():
+            await box.check()
         await page.screenshot(path=f"{OUT}/3_persiapan.png", full_page=True)
         await page.click("#start-btn")
         await page.wait_for_selector("#camera-gate", state="hidden", timeout=60000)
@@ -91,7 +93,8 @@ async def main():
             await page.evaluate("(t) => window.__away(t, true)", tab)
             await page.wait_for_timeout(6500)
             await page.evaluate("(t) => window.__away(t, false)", tab)
-        await page.wait_for_url("**/result", timeout=120000)
+        await page.wait_for_url("**/selesai", timeout=120000)
+        await page.screenshot(path=f"{OUT}/9_selesai.png")
 
         await dosen.reload()
         await dosen.screenshot(path=f"{OUT}/7_hasil.png", full_page=True)

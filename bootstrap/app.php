@@ -12,6 +12,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->appendToGroup('web', \App\Http\Middleware\RestrictParticipant::class);
         $middleware->alias([
             'supervisor' => \App\Http\Middleware\EnsureSupervisor::class,
             'student' => \App\Http\Middleware\EnsureStudent::class,

@@ -38,7 +38,7 @@
         </section>
     </div>
 
-    {{-- Modal cuplikan --}}
+    {{-- Rincian kejadian --}}
     <div id="event-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink/50 p-4" role="dialog" aria-modal="true" aria-labelledby="modal-title">
         <div class="card w-full max-w-lg shadow-xl">
             <div class="card-header">
@@ -46,9 +46,6 @@
                 <button type="button" onclick="closeEventModal()" class="btn btn-ghost px-2" aria-label="Tutup"><x-icon name="x" /></button>
             </div>
             <div class="card-body">
-                <div id="modal-snapshot" class="mb-4 aspect-[4/3] overflow-hidden rounded-md bg-paper">
-                    <img id="snapshot-image" src="" alt="Cuplikan kamera saat pelanggaran" class="size-full -scale-x-100 object-cover">
-                </div>
                 <dl id="modal-details" class="divide-y divide-line text-sm"></dl>
             </div>
         </div>
@@ -123,11 +120,7 @@
                 document.getElementById('no-events').style.display = events.length ? 'none' : 'block';
                 container.innerHTML = events.map((e, i) => {
                     const [label, cls] = EVENT_LABELS[e.event_type] || [e.event_type, 'badge-neutral'];
-                    const thumb = e.snapshot
-                        ? `<img src="data:image/jpeg;base64,${e.snapshot}" alt="" class="size-11 shrink-0 -scale-x-100 rounded object-cover">`
-                        : '';
                     return `<li><button type="button" class="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-paper/60" onclick="showEventModal(${i})">
-                        ${thumb}
                         <span class="min-w-0 flex-1"><span class="block truncate text-sm font-medium">${esc(e.user_name)}</span><span class="badge ${cls} mt-1">${label}</span></span>
                         <span class="text-[13px] tabular-nums text-muted">${time(e.created_at)}</span>
                     </button></li>`;
@@ -139,9 +132,6 @@
                 if (!e) return;
                 const [label] = EVENT_LABELS[e.event_type] || [e.event_type];
                 document.getElementById('modal-title').textContent = `${label}: ${e.user_name}`;
-                const snap = document.getElementById('modal-snapshot');
-                snap.style.display = e.snapshot ? 'block' : 'none';
-                if (e.snapshot) document.getElementById('snapshot-image').src = 'data:image/jpeg;base64,' + e.snapshot;
                 const meta = typeof e.metadata === 'string' ? JSON.parse(e.metadata) : (e.metadata || {});
                 const rows = [['Waktu', new Date(e.created_at).toLocaleString('id-ID')], ['Tingkat', e.severity]];
                 if (meta.yaw !== undefined) rows.push(['Yaw', Number(meta.yaw).toFixed(1) + '°']);

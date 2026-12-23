@@ -3,13 +3,6 @@
         <x-slot:eyebrow>Persiapan ujian{{ $exam->course ? ', '.$exam->course->name : '' }}</x-slot:eyebrow>
     </x-page-header>
 
-    @if (! empty($running))
-        <div class="card mb-6 flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm">
-            <span>Sesi peserta <strong class="font-semibold">{{ $running->test_info['code'] ?? '-' }}</strong> belum selesai. Memulai peserta baru akan menutup sesi itu.</span>
-            <a href="{{ route('student.exams.take', $running) }}" class="btn btn-sm btn-secondary">Lanjutkan sesi itu</a>
-        </div>
-    @endif
-
     <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div class="space-y-6">
             <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -44,14 +37,13 @@
             <section class="card">
                 <div class="card-header"><h2 class="section-title">Data yang dikumpulkan</h2></div>
                 <ul class="card-body space-y-3 text-sm">
-                    <li class="flex gap-3"><x-icon name="check" class="mt-0.5 text-success" /><span><strong class="font-semibold">Video tidak dikirim.</strong> Analisis wajah berjalan di browser Anda dengan MediaPipe.</span></li>
+                    <li class="flex gap-3"><x-icon name="check" class="mt-0.5 text-success" /><span><strong class="font-semibold">Video dan foto tidak dikirim.</strong> Analisis wajah berjalan di browser Anda dengan MediaPipe.</span></li>
                     <li class="flex gap-3"><x-icon name="check" class="mt-0.5 text-success" /><span><strong class="font-semibold">Angka arah kepala</strong> (yaw, pitch, roll), jumlah wajah, dan status dikirim setiap detik.</span></li>
-                    <li class="flex gap-3"><x-icon name="info" class="mt-0.5 text-accent" /><span><strong class="font-semibold">Cuplikan gambar kecil</strong> diambil hanya saat terjadi pelanggaran, untuk ditinjau dosen pengampu dan dapat dilihat admin.</span></li>
                 </ul>
             </section>
         </div>
 
-        <aside class="card self-start {{ $exam->is_guided_test ? '' : 'lg:sticky lg:top-6' }}">
+        <aside class="card self-start lg:sticky lg:top-6">
             <div class="card-header"><h2 class="section-title">Periksa kamera</h2></div>
             <div class="card-body">
                 <div class="relative aspect-[4/3] overflow-hidden rounded-md bg-ink">
@@ -68,33 +60,6 @@
                 <form id="consent-form" action="{{ route('student.exams.start', $exam) }}" method="POST" class="mt-5 border-t border-line pt-5">
                     @csrf
                     <input type="hidden" name="camera_granted" id="camera-granted" value="0">
-                    @if ($exam->is_guided_test)
-                        <fieldset class="mb-5 space-y-4 border-b border-line pb-5">
-                            <legend class="section-title mb-3">Data peserta uji</legend>
-                            <x-field label="Kode peserta" name="code" required hint="Misalnya P01. Jangan memakai nama asli.">
-                                <x-text-input id="code" name="code" :value="old('code')" required maxlength="20" autocomplete="off" />
-                            </x-field>
-                            <div class="grid grid-cols-2 gap-3">
-                                <x-field label="Kacamata" name="glasses" required>
-                                    <select id="glasses" name="glasses" class="input" required>
-                                        <option value="">Pilih</option>
-                                        <option value="1" @selected(old('glasses') === '1')>Memakai</option>
-                                        <option value="0" @selected(old('glasses') === '0')>Tidak</option>
-                                    </select>
-                                </x-field>
-                                <x-field label="Cahaya" name="lighting" required>
-                                    <select id="lighting" name="lighting" class="input" required>
-                                        <option value="">Pilih</option>
-                                        <option value="terang" @selected(old('lighting') === 'terang')>Terang</option>
-                                        <option value="redup" @selected(old('lighting') === 'redup')>Redup</option>
-                                    </select>
-                                </x-field>
-                            </div>
-                            <x-field label="Jarak wajah ke kamera (cm)" name="distance_cm" required>
-                                <x-text-input id="distance_cm" name="distance_cm" type="number" min="20" max="150" :value="old('distance_cm')" required />
-                            </x-field>
-                        </fieldset>
-                    @endif
                     <label class="flex items-start gap-3 text-sm">
                         <input type="checkbox" id="consent-checkbox" class="checkbox mt-0.5" required>
                         <span>Saya sudah membaca aturan di samping dan setuju wajah saya dianalisis selama ujian.</span>

@@ -92,7 +92,7 @@ One "leaving the exam" episode records exactly one event: `tab_switch` when the 
 ### Guided test (Uji Terpandu)
 
 Built-in accuracy test. Dosen clicks "Buat uji terpandu" (`GuidedTestController::store`) to create an exam with `ujian.is_guided_test`. The student page shows cues (`resources/js/guided-test.js`) and posts the real start/end of every step to `langkah_uji`. `App\Support\GuidedTest` holds the script (`STEPS`), matches steps with `kejadian_pemantauan` (window: step start to end + `GRACE_MS`) and computes accuracy, precision, recall and F1. The cue module must never read detector output, otherwise the ground truth stops being independent.
-One student account runs many participants, each with a code in `sesi_ujian.test_info`; guided sessions never count as grades (`User::gradedSessions()`). Steps or sessions can only be left out with a stored reason. Guarded by `tests/Feature/GuidedTestTest.php`; end to end with a 3D head video in `tests/blackbox/guided.py`. The tab and window steps open (and close) their own tab/popup from `offerAway()`; `tests/blackbox/guided-windows.mjs` checks them with real window focus, because Playwright emulates focus and never blurs.
+Participants enter through the public link `/uji/{guided_token}` without login (`GuidedEntryController`, `?coba=1` = trial, excluded automatically). Behind the scenes a throwaway user with role `participant` and a random password is created and logged in; `RestrictParticipant` (web group) denies it every route outside the test. Codes P01, P02... are generated; name and email live only in `peserta_uji`, never in results or CSV. Guided exams are invisible to students and never count as grades (`User::gradedSessions()`). Steps or sessions can only be left out with a stored reason. Guarded by `tests/Feature/GuidedTestTest.php`; end to end with a 3D head video in `tests/blackbox/guided.py`. The tab and window steps open (and close) their own tab/popup from `offerAway()`; `tests/blackbox/guided-windows.mjs` checks them with real window focus, because Playwright emulates focus and never blurs.
 
 ### Readiness check on the consent page
 
@@ -127,13 +127,13 @@ Vite compiles six entry points (see `vite.config.js`):
 
 Default connection is SQLite (`database/database.sqlite`). Tests use SQLite in-memory. Switch to MySQL by setting `DB_CONNECTION=mysql` and related vars in `.env`. Migrations in `database/migrations/` numbered `2024_01_01_00000*`.
 
-Domain tables use Indonesian names (models set `$table`): `pengguna`, `kelas`, `peserta_kelas`, `materi`, `ujian`, `soal`, `sesi_ujian`, `log_pemantauan`, `kejadian_pemantauan`, `langkah_uji`. The original ones are created with English names and renamed by `2026_12_22_000001_rename_tables_to_indonesian`. Column names stay English (Laravel convention). Use the Indonesian table names in `exists:`/`unique:` rules and `assertDatabaseHas`.
+Domain tables use Indonesian names (models set `$table`): `pengguna`, `kelas`, `peserta_kelas`, `materi`, `ujian`, `soal`, `sesi_ujian`, `log_pemantauan`, `kejadian_pemantauan`, `langkah_uji`, `peserta_uji`. The original ones are created with English names and renamed by `2026_12_22_000001_rename_tables_to_indonesian`. Column names stay English (Laravel convention). Use the Indonesian table names in `exists:`/`unique:` rules and `assertDatabaseHas`.
 
 Key schema decisions:
 - `soal.options` is a JSON array; `soal.correct_option` is an integer index into that array
 - `sesi_ujian.answers` is JSON `{question_id: selected_option_index}`
 - `log_pemantauan` receives ~1 row/second per active session — index on `(exam_session_id, created_at)` matters for monitoring queries
-- `kejadian_pemantauan.snapshot` stores optional Base64 image only for flagged violations (user-consented)
+- No image is captured, sent or stored anywhere; the old `kejadian_pemantauan.snapshot` column was dropped
 
 ### API routes
 

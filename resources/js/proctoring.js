@@ -4,7 +4,7 @@
  * This module handles client-side AI-based proctoring using MediaPipe Face Detection.
  * All video processing happens locally in the browser - NO video is recorded or transmitted.
  * Only numeric data (head pose angles, face detection status) is sent to the server.
- * When a suspicious event occurs, a snapshot is captured and sent to the server.
+ * No photo is taken either: events carry only their type, time and numbers.
  *
  * @author CBT Proctoring System
  * @license MIT
@@ -13,7 +13,6 @@
  * - Video is processed locally and never leaves the browser
  * - No biometric identification or face recognition
  * - Only behavioral metrics are collected
- * - Snapshots only captured during suspicious events with user consent
  * - User consent is required before starting
  */
 
@@ -65,11 +64,6 @@ class ProctoringModule {
 
             // Batas waktu memuat model MediaPipe (ms)
             detectorLoadTimeout: 30000,
-
-            // Snapshot settings
-            captureSnapshot: true, // Whether to capture snapshots on violations
-            snapshotQuality: 0.6, // JPEG quality (0-1)
-            snapshotMaxWidth: 320, // Max width for snapshot
         };
 
         // State
@@ -107,7 +101,6 @@ class ProctoringModule {
 
         // Elements
         this.video = null;
-        this.canvas = null; // Canvas for snapshot capture
         this.faceDetector = null;
         this.lastDetections = [];
         this.cropCanvas = null; // potongan wajah untuk deteksi tahap 2
@@ -136,9 +129,6 @@ class ProctoringModule {
             if (!this.video) {
                 throw new Error("Proctoring video element not found");
             }
-
-            // Create canvas for snapshot capture
-            this.canvas = document.createElement("canvas");
 
             // Listener dipasang sekali. Kejadian baru dicatat setelah start(),
             // yaitu ketika kamera siap dan soal terbuka.
@@ -402,51 +392,6 @@ class ProctoringModule {
     }
 
     /**
-     * Capture a snapshot from the video.
-     * Returns base64 encoded JPEG image.
-     */
-    captureSnapshot() {
-        if (!this.video || !this.config.captureSnapshot) {
-            return null;
-        }
-
-        try {
-            const videoWidth = this.video.videoWidth;
-            const videoHeight = this.video.videoHeight;
-
-            // Calculate scaled dimensions
-            const scale = Math.min(
-                1,
-                this.config.snapshotMaxWidth / videoWidth,
-            );
-            const width = Math.round(videoWidth * scale);
-            const height = Math.round(videoHeight * scale);
-
-            this.canvas.width = width;
-            this.canvas.height = height;
-
-            const ctx = this.canvas.getContext("2d");
-
-            // Mirror the image (since video is mirrored)
-            ctx.translate(width, 0);
-            ctx.scale(-1, 1);
-            ctx.drawImage(this.video, 0, 0, width, height);
-
-            // Convert to base64 JPEG
-            const dataUrl = this.canvas.toDataURL(
-                "image/jpeg",
-                this.config.snapshotQuality,
-            );
-
-            // Return only the base64 part (remove "data:image/jpeg;base64,")
-            return dataUrl.split(",")[1];
-        } catch (error) {
-            console.warn("[Proctoring] Snapshot capture failed:", error);
-            return null;
-        }
-    }
-
-    /**
      * Process face detection results from MediaPipe.
      * Extracts face presence and estimates head pose.
      */
@@ -554,8 +499,7 @@ class ProctoringModule {
                     {
                         duration_ms: faceMissingDuration,
                     },
-                    true,
-                ); // Capture snapshot
+                );
             }
         }
 
@@ -572,8 +516,7 @@ class ProctoringModule {
                     {
                         face_count: this.state.faceCount,
                     },
-                    true,
-                ); // Capture snapshot
+                );
             }
         } else if (
             this.state.multiFaceEventSent &&
@@ -602,8 +545,7 @@ class ProctoringModule {
                             yaw: this.state.yaw,
                             duration_ms: lookAwayDuration,
                         },
-                        true,
-                    ); // Capture snapshot
+                    );
                 }
             }
 
@@ -624,8 +566,7 @@ class ProctoringModule {
                             pitch: this.state.pitch,
                             duration_ms: lookDownDuration,
                         },
-                        true,
-                    ); // Capture snapshot
+                    );
                 }
             }
         }
@@ -668,8 +609,7 @@ class ProctoringModule {
                     {
                         hidden: true,
                     },
-                    true,
-                ); // Capture snapshot before tab switch
+                );
             } else if (document.hasFocus()) {
                 this.endAwayEpisode();
             }
@@ -694,7 +634,6 @@ class ProctoringModule {
                     "window_blur",
                     "warning",
                     { blurred_at: blurredAt },
-                    true,
                 );
             }, this.config.blurConfirmDelay);
         });
@@ -787,13 +726,11 @@ class ProctoringModule {
      * @param {string} eventType - Type of event
      * @param {string} severity - Severity level
      * @param {object|null} metadata - Additional metadata
-     * @param {boolean} withSnapshot - Whether to capture and send snapshot
      */
     async sendEvent(
         eventType,
         severity,
         metadata = null,
-        withSnapshot = false,
     ) {
         const event = {
             client_timestamp: new Date().toISOString(),
@@ -802,14 +739,6 @@ class ProctoringModule {
             duration_ms: metadata?.duration_ms || null,
             metadata: metadata,
         };
-
-        // Capture snapshot for violation events
-        if (withSnapshot && this.config.captureSnapshot) {
-            const snapshot = this.captureSnapshot();
-            if (snapshot) {
-                event.snapshot = snapshot;
-            }
-        }
 
         if (!this.state.connectionOnline && eventType !== "connection_lost") {
             this.offlineEventQueue.push(event);
@@ -884,17 +813,9 @@ class ProctoringModule {
             }
         }
 
-        // Send events (without snapshots for offline queue to save bandwidth)
+        // Send events
         if (this.offlineEventQueue.length > 0) {
             try {
-                // Remove snapshots from offline queue to reduce payload
-                const eventsWithoutSnapshots = this.offlineEventQueue.map(
-                    (e) => {
-                        const { snapshot, ...rest } = e;
-                        return rest;
-                    },
-                );
-
                 await fetch(this.config.routes.proctoringEventBatch, {
                     method: "POST",
                     headers: {
@@ -902,7 +823,7 @@ class ProctoringModule {
                         "X-CSRF-TOKEN": this.config.csrfToken,
                         Accept: "application/json",
                     },
-                    body: JSON.stringify({ events: eventsWithoutSnapshots }),
+                    body: JSON.stringify({ events: this.offlineEventQueue }),
                 });
                 this.offlineEventQueue = [];
             } catch (error) {

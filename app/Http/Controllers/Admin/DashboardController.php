@@ -28,7 +28,7 @@ class DashboardController extends Controller
             ->limit(6)
             ->get();
 
-        $recentUsers = User::latest()->limit(6)->get();
+        $recentUsers = User::where('role', '!=', 'participant')->latest()->limit(6)->get();
 
         return view('admin.dashboard', compact('stats', 'courses', 'recentUsers'));
     }

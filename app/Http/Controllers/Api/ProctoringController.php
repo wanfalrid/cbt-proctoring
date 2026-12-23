@@ -151,7 +151,6 @@ class ProctoringController extends Controller
             'severity' => 'required|in:info,warning,critical',
             'duration_ms' => 'nullable|integer|min:0',
             'metadata' => 'nullable|array',
-            'snapshot' => 'nullable|string|max:500000', // Base64 encoded image (max ~375KB)
         ]);
 
         $validated['exam_session_id'] = $session->id;

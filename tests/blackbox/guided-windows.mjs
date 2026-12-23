@@ -35,7 +35,6 @@ const click = async (sel) => {
     for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
 };
 const go = async (url) => { await send("Page.navigate", { url }); await sleep(500); await until("document.readyState === 'complete'"); };
-const db = (code) => execSync("php artisan tinker --trust-project --execute=" + JSON.stringify(code)).toString().trim();
 const login = async (email) => { await go(BASE + "/login"); await js(`email.value='${email}'; password.value='password'; email.form.submit()`); await sleep(1500); };
 
 for (const d of ["Page", "Network", "Runtime"]) await send(d + ".enable");
@@ -44,12 +43,11 @@ await login("supervisor@example.com");
 await go(BASE + "/supervisor/exams");
 await js("document.querySelector('form[action$=\"uji-terpandu\"]').submit()");
 await until("location.pathname.includes('uji-terpandu/')");
-const exam = (await js("location.pathname")).split("/").pop();
+const link = await js("document.getElementById('link-1').value"); // link uji coba
 await js("document.querySelector('form[action$=\"logout\"]').submit()"); await sleep(1500);
-await login("alice@example.com");
-await go(`${BASE}/student/exams/${exam}/consent`);
+await go(link);
 await until("document.body.innerText.includes('Kamera dan deteksi wajah siap')");
-await js("code.value='UC1'; glasses.value='0'; lighting.value='terang'; distance_cm.value='60'; document.querySelector('#consent-checkbox').click()");
+await js("document.getElementById('name').value='Uji'; laptop.value='Uji'; document.querySelectorAll('#consent-form input[type=radio][value=\"0\"], #consent-form input[value=terang], #consent-form input[value=normal], #consent-form input[type=checkbox]').forEach((e) => e.click())");
 await click("#start-btn");
 await until("location.pathname.includes('/student/session/') && document.getElementById('camera-gate')?.hidden");
 // Langkah sebelumnya dianggap sudah selesai agar uji langsung ke dua langkah ini
@@ -75,6 +73,6 @@ for (const [cue, expected] of [["Buka tab", "tab_switch"], ["Buka jendela", "win
     ok &&= pass;
     console.log(expected, pass ? "SESUAI" : "TIDAK SESUAI", { got, during, after });
 }
-await until("location.pathname.endsWith('/result')", 120000);
+await until("location.pathname.endsWith('/selesai')", 120000);
 console.log(ok ? "LULUS" : "GAGAL");
 process.exit(ok ? 0 : 1);

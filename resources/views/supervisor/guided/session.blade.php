@@ -6,9 +6,18 @@
 @endphp
 <x-app-layout :title="'Peserta '.($info['code'] ?? '-')">
     <x-page-header :title="'Peserta '.($info['code'] ?? '-')" :back="route('supervisor.guided.results', $session->exam)" back-label="Hasil uji">
-        <x-slot:eyebrow>{{ $session->started_at->translatedFormat('d M Y, H:i') }}, {{ ! empty($info['glasses']) ? 'memakai kacamata' : 'tanpa kacamata' }}, cahaya {{ $info['lighting'] ?? '-' }}, jarak {{ $info['distance_cm'] ?? '-' }} cm</x-slot:eyebrow>
+        <x-slot:eyebrow>{{ $session->started_at->translatedFormat('d M Y, H:i') }}, {{ ! empty($info['glasses']) ? 'memakai kacamata' : 'tanpa kacamata' }}, cahaya {{ $info['lighting'] ?? '-' }}, jarak {{ strtolower(\App\Support\GuidedTest::distance($info)) }}</x-slot:eyebrow>
         <a href="{{ route('supervisor.monitor.session', $session) }}" class="btn btn-secondary">Log lengkap</a>
     </x-page-header>
+
+    @if ($session->participant || ! empty($info['laptop']))
+        <dl class="card mb-6 grid gap-x-8 gap-y-3 px-5 py-4 text-sm sm:grid-cols-4">
+            <div><dt class="text-muted">Nama</dt><dd class="font-medium">{{ $session->participant?->name ?? 'Sudah dihapus' }}</dd></div>
+            <div><dt class="text-muted">Email</dt><dd class="font-medium break-all">{{ $session->participant?->email ?? '-' }}</dd></div>
+            <div><dt class="text-muted">Laptop</dt><dd class="font-medium">{{ $info['laptop'] ?? '-' }}</dd></div>
+            <div><dt class="text-muted">Persetujuan</dt><dd class="font-medium">{{ $session->participant?->consented_at?->translatedFormat('d M Y, H:i') ?? '-' }}</dd></div>
+        </dl>
+    @endif
 
     <x-input-error :messages="$errors->get('reason')" class="mb-4" />
 
@@ -74,5 +83,11 @@
                 <button class="btn btn-secondary">Hitung kembali</button>
             @endif
         </form>
+        @if ($session->participant)
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3 text-sm">
+                <span class="text-muted">Hanya bila peserta memintanya. Untuk data yang tidak dipakai, cukup kecualikan.</span>
+                <x-confirm-delete :action="route('supervisor.guided.session.destroy', $session)" message="Hapus permanen semua data peserta ini, termasuk hasil ujinya?" label="Hapus data peserta" />
+            </div>
+        @endif
     </section>
 </x-app-layout>

@@ -6,12 +6,14 @@ use App\Models\Exam;
 use App\Models\ExamSession;
 use App\Models\GuidedStep;
 use App\Models\Question;
+use App\Models\TestParticipant;
 use App\Support\GuidedTest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -41,7 +43,7 @@ class GuidedTestController extends Controller
             $exam = Exam::create([
                 'created_by' => Auth::id(),
                 'title' => 'Uji Terpandu '.now()->translatedFormat('d M Y, H:i'),
-                'description' => 'Pengujian ketepatan pengawasan. Ikuti aba-aba di layar. Jawaban soal tidak dinilai.',
+                'description' => 'Penelitian tugas akhir Muhammad Najwan Naufal Alfarid, Politeknik Enjinering Indorama, untuk mengukur ketepatan aplikasi pengawas ujian. Yang dinilai adalah aplikasinya, bukan Anda.',
                 'duration_minutes' => 20,
                 'passing_score' => 0,
                 'available_from' => now(),
@@ -49,7 +51,7 @@ class GuidedTestController extends Controller
                 'max_proctoring_score' => 50,
                 'is_active' => true,
             ]);
-            $exam->forceFill(['is_guided_test' => true])->save();
+            $exam->forceFill(['is_guided_test' => true, 'guided_token' => Str::lower(Str::random(12))])->save();
             foreach (self::QUESTIONS as $i => [$text, $options, $correct]) {
                 Question::create(['exam_id' => $exam->id, 'question_text' => $text, 'options' => $options, 'correct_option' => $correct, 'points' => 1, 'order' => $i]);
             }
@@ -58,7 +60,7 @@ class GuidedTestController extends Controller
         });
 
         return redirect()->route('supervisor.guided.results', $exam)
-            ->with('success', 'Uji terpandu siap. Masuk sebagai mahasiswa untuk memulai peserta pertama.');
+            ->with('success', 'Uji terpandu siap. Bagikan link peserta di bawah.');
     }
 
     /**
@@ -101,9 +103,32 @@ class GuidedTestController extends Controller
     public function session(ExamSession $session): View
     {
         $this->authorizeExam($session->exam);
-        $session->load(['guidedSteps', 'proctoringEvents', 'exam']);
+        $session->load(['guidedSteps', 'proctoringEvents', 'exam', 'participant']);
 
         return view('supervisor.guided.session', ['session' => $session, 'evaluation' => GuidedTest::evaluate($session)]);
+    }
+
+    /**
+     * Buka atau tutup link peserta.
+     */
+    public function toggleLink(Exam $exam): RedirectResponse
+    {
+        $this->authorizeExam($exam);
+        abort_unless($exam->is_guided_test, 404);
+        $exam->update(['is_active' => ! $exam->is_active]);
+
+        return back()->with('success', $exam->is_active ? 'Link peserta dibuka.' : 'Link peserta ditutup.');
+    }
+
+    /**
+     * Hapus nama dan email semua peserta. Hasil uji tetap ada karena hanya memakai kode.
+     */
+    public function forgetIdentities(Exam $exam): RedirectResponse
+    {
+        $this->authorizeExam($exam);
+        TestParticipant::where('exam_id', $exam->id)->update(['name' => null, 'email' => null]);
+
+        return back()->with('success', 'Nama dan email semua peserta sudah dihapus.');
     }
 
     /**
@@ -135,6 +160,20 @@ class GuidedTestController extends Controller
     }
 
     /**
+     * Hapus seluruh data satu peserta atas permintaannya: akun sementara beserta sesi,
+     * log, kejadian, langkah, dan identitasnya (terhapus berantai).
+     */
+    public function destroySession(ExamSession $session): RedirectResponse
+    {
+        $exam = $session->exam;
+        $this->authorizeExam($exam);
+        abort_unless($exam->is_guided_test && $session->user->isParticipant(), 404);
+        $session->user->delete();
+
+        return redirect()->route('supervisor.guided.results', $exam)->with('success', 'Semua data peserta itu sudah dihapus.');
+    }
+
+    /**
      * Satu baris per langkah, untuk lampiran dan pemeriksaan ulang.
      */
     public function export(Exam $exam): StreamedResponse
@@ -146,10 +185,10 @@ class GuidedTestController extends Controller
         return response()->streamDownload(function () use ($sessions, $time, $safe) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['Peserta', 'Tanggal', 'Kacamata', 'Cahaya', 'Jarak (cm)', 'Dihitung', 'Alasan peserta tidak dihitung', 'Langkah', 'Kejadian seharusnya', 'Mulai', 'Selesai', 'Kejadian tercatat', 'Hasil', 'Langkah sah', 'Alasan langkah tidak sah']);
+            fputcsv($out, ['Peserta', 'Tanggal', 'Kacamata', 'Cahaya', 'Jarak', 'Laptop', 'Dihitung', 'Alasan peserta tidak dihitung', 'Langkah', 'Kejadian seharusnya', 'Mulai', 'Selesai', 'Kejadian tercatat', 'Hasil', 'Langkah sah', 'Alasan langkah tidak sah']);
             foreach ($sessions as $s) {
                 $i = $s->test_info ?? [];
-                $base = [$i['code'] ?? '-', $s->started_at->format('Y-m-d'), ! empty($i['glasses']) ? 'Ya' : 'Tidak', $i['lighting'] ?? '-', $i['distance_cm'] ?? '-',
+                $base = [$i['code'] ?? '-', $s->started_at->format('Y-m-d'), ! empty($i['glasses']) ? 'Ya' : 'Tidak', $i['lighting'] ?? '-', GuidedTest::distance($i), $safe($i['laptop'] ?? '-'),
                     GuidedTest::isCounted($s) ? 'Ya' : 'Tidak', $safe($i['excluded'] ?? (GuidedTest::isComplete($s) ? '' : 'Sesi belum selesai'))];
                 $list = fn ($events) => $events->map(fn ($e) => GuidedTest::TYPES[$e->event_type].' '.$e->client_timestamp->format('H:i:s'))->implode('; ');
                 $eval = GuidedTest::evaluate($s);
@@ -171,7 +210,7 @@ class GuidedTestController extends Controller
         $this->authorizeExam($exam);
         abort_unless($exam->is_guided_test, 404);
 
-        return $exam->sessions()->with(['guidedSteps', 'proctoringEvents'])->orderBy('started_at')->get();
+        return $exam->sessions()->with(['guidedSteps', 'proctoringEvents', 'participant'])->orderBy('started_at')->get();
     }
 
     private function authorizeExam(Exam $exam): void

@@ -126,7 +126,7 @@ class SupervisorController extends Controller
             'flagged' => $sessions->where('status', 'flagged')->count(),
         ];
 
-        // Get recent violation events (last 5 minutes) with snapshots
+        // Get recent violation events (last 5 minutes)
         $recentEvents = ProctoringEvent::whereIn('exam_session_id', $exam->sessions()->pluck('id'))
             ->whereIn('event_type', ['face_missing', 'multi_face', 'look_away', 'look_down', 'tab_switch', 'window_blur'])
             ->where('created_at', '>=', now()->subMinutes(5))
@@ -140,7 +140,6 @@ class SupervisorController extends Controller
                     'event_type' => $event->event_type,
                     'severity' => $event->severity,
                     'metadata' => $event->metadata,
-                    'snapshot' => $event->snapshot, // Include snapshot if available
                     'user_name' => $event->examSession->user->name ?? 'Tidak diketahui',
                     'created_at' => $event->created_at->toIso8601String(),
                 ];

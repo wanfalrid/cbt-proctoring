@@ -56,6 +56,14 @@ class User extends Authenticatable
         return $this->role === 'student';
     }
 
+    /**
+     * Akun sementara peserta uji terpandu, dibuat otomatis tanpa login.
+     */
+    public function isParticipant(): bool
+    {
+        return $this->role === 'participant';
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === 'admin';
@@ -66,7 +74,7 @@ class User extends Authenticatable
      */
     public function getRoleLabelAttribute(): string
     {
-        return self::roleLabels()[$this->role] ?? ucfirst((string) $this->role);
+        return $this->isParticipant() ? 'Peserta uji' : (self::roleLabels()[$this->role] ?? ucfirst((string) $this->role));
     }
 
     public static function roleLabels(): array

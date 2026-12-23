@@ -13,7 +13,8 @@ class EnsureStudent
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $request->user() || ! $request->user()->isStudent()) {
+        // Halaman yang boleh dibuka peserta uji sudah dibatasi oleh RestrictParticipant
+        if (! $request->user()?->isStudent() && ! $request->user()?->isParticipant()) {
             if ($request->expectsJson()) {
                 return response()->json(['error' => 'Halaman ini khusus mahasiswa.'], 403);
             }

@@ -9,7 +9,7 @@
     const dot = document.getElementById("camera-dot");
     const text = document.getElementById("camera-text");
     const retry = document.getElementById("camera-recheck-btn");
-    const box = document.getElementById("consent-checkbox");
+    const boxes = [...document.querySelectorAll("#consent-form input[type=checkbox][required]")];
     const start = document.getElementById("start-btn");
     const granted = document.getElementById("camera-granted");
     const checker = new window.ProctoringModule({ sessionId: null, routes: {}, csrfToken: "" });
@@ -27,7 +27,7 @@
     }
 
     function updateStart() {
-        start.disabled = !(ready && box.checked);
+        start.disabled = !(ready && boxes.every((box) => box.checked));
     }
 
     async function check() {
@@ -49,7 +49,7 @@
         updateStart();
     }
 
-    box.addEventListener("change", updateStart);
+    boxes.forEach((box) => box.addEventListener("change", updateStart));
     retry.addEventListener("click", check);
     window.addEventListener("beforeunload", () => checker.releaseCamera());
     check();

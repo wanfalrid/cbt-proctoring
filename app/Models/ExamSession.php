@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * ExamSession model representing a student's exam attempt.
@@ -78,6 +79,14 @@ class ExamSession extends Model
     public function proctoringEvents(): HasMany
     {
         return $this->hasMany(ProctoringEvent::class);
+    }
+
+    /**
+     * Identitas peserta uji terpandu.
+     */
+    public function participant(): HasOne
+    {
+        return $this->hasOne(TestParticipant::class);
     }
 
     /**

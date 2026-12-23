@@ -31,6 +31,12 @@ class GuidedTest
         'normal_end' => ['label' => 'Mengerjakan soal lagi', 'cue' => 'Kerjakan soal seperti biasa', 'help' => 'Hadap layar dan jawab soal di bawah. Ini langkah terakhir.', 'hold' => 30000, 'expected' => null],
     ];
 
+    public const DISTANCES = [
+        'dekat' => 'Dekat, kurang dari 50 cm',
+        'normal' => 'Normal, 50 sampai 70 cm',
+        'jauh' => 'Jauh, lebih dari 70 cm',
+    ];
+
     public const TYPES = [
         Event::TYPE_LOOK_AWAY => 'Menoleh',
         Event::TYPE_LOOK_DOWN => 'Menunduk',
@@ -178,14 +184,23 @@ class GuidedTest
         ];
     }
 
+    /**
+     * Label jarak duduk. Sesi dari versi awal menyimpan angka sentimeter.
+     */
+    public static function distance(array $info): string
+    {
+        $cm = $info['distance_cm'] ?? null;
+        $key = $info['distance'] ?? ($cm === null ? null : ($cm < 50 ? 'dekat' : ($cm <= 70 ? 'normal' : 'jauh')));
+
+        return self::DISTANCES[$key] ?? '-';
+    }
+
     private static function conditions(array $info): array
     {
-        $distance = (int) ($info['distance_cm'] ?? 0);
-
         return [
             ['Kacamata', ! empty($info['glasses']) ? 'Memakai' : 'Tidak memakai'],
             ['Pencahayaan', ($info['lighting'] ?? '') === 'redup' ? 'Redup' : 'Terang'],
-            ['Jarak duduk', $distance < 50 ? 'Kurang dari 50 cm' : ($distance <= 70 ? '50 sampai 70 cm' : 'Lebih dari 70 cm')],
+            ['Jarak duduk', self::distance($info)],
         ];
     }
 }
