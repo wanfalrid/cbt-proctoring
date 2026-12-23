@@ -40,6 +40,7 @@ class Exam extends Model
             'is_active' => 'boolean',
             'shuffle_questions' => 'boolean',
             'shuffle_options' => 'boolean',
+            'is_guided_test' => 'boolean',
         ];
     }
 

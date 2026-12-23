@@ -10,7 +10,7 @@ class GradeController extends Controller
 {
     public function __invoke(): View
     {
-        $sessions = Auth::user()->examSessions()
+        $sessions = Auth::user()->gradedSessions()
             ->with('exam.course')
             ->whereIn('status', ['completed', 'flagged'])
             ->latest('ended_at')

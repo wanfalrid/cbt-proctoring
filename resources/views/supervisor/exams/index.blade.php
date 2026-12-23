@@ -1,5 +1,8 @@
 <x-app-layout title="Ujian">
     <x-page-header title="Ujian" :subtitle="auth()->user()->isAdmin() ? 'Semua ujian di LMS. Buka detail untuk mengelola soal atau pemantauan.' : 'Semua ujian yang Anda buat. Buka detail untuk mengelola soal atau pemantauan.'">
+        <form method="POST" action="{{ route('supervisor.guided.store') }}">@csrf
+            <button type="submit" class="btn btn-secondary"><x-icon name="chart" :size="16" /> Buat uji terpandu</button>
+        </form>
         <a href="{{ route('supervisor.exams.create', array_filter(['course' => $courseId])) }}" class="btn btn-primary"><x-icon name="plus" :size="16" /> Buat ujian</a>
     </x-page-header>
 

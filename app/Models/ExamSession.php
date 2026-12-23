@@ -33,6 +33,7 @@ class ExamSession extends Model
         'user_agent',
         'tab_switches',
         'reload_attempts',
+        'test_info',
     ];
 
     protected function casts(): array
@@ -43,6 +44,7 @@ class ExamSession extends Model
             'answers' => 'array',
             'camera_granted' => 'boolean',
             'consent_given' => 'boolean',
+            'test_info' => 'array',
         ];
     }
 
@@ -76,6 +78,14 @@ class ExamSession extends Model
     public function proctoringEvents(): HasMany
     {
         return $this->hasMany(ProctoringEvent::class);
+    }
+
+    /**
+     * Langkah uji terpandu yang sudah dijalankan.
+     */
+    public function guidedSteps(): HasMany
+    {
+        return $this->hasMany(GuidedStep::class);
     }
 
     /**

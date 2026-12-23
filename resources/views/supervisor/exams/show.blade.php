@@ -1,6 +1,9 @@
 <x-app-layout :title="$exam->title">
     <x-page-header :title="$exam->title" :subtitle="$exam->description" :back="route('supervisor.exams.index')" back-label="Ujian">
         <x-slot:eyebrow>{{ $exam->course?->name ?? 'Ujian umum' }}</x-slot:eyebrow>
+        @if ($exam->is_guided_test)
+            <a href="{{ route('supervisor.guided.results', $exam) }}" class="btn btn-secondary"><x-icon name="chart" :size="16" /> Hasil uji</a>
+        @endif
         <a href="{{ route('supervisor.exams.edit', $exam) }}" class="btn btn-secondary"><x-icon name="edit" :size="16" /> Ubah</a>
         <a href="{{ route('supervisor.monitor.exam', $exam) }}" class="btn btn-primary"><x-icon name="monitor" :size="16" /> Pantau</a>
     </x-page-header>

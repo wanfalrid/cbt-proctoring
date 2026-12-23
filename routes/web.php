@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin;
 use App\Http\Controllers\ExamController;
 use App\Http\Controllers\ExamSessionController;
+use App\Http\Controllers\GuidedTestController;
 use App\Http\Controllers\Lecturer;
 use App\Http\Controllers\MaterialDownloadController;
 use App\Http\Controllers\ProfileController;
@@ -88,6 +89,14 @@ Route::middleware(['auth', 'supervisor'])->prefix('supervisor')->name('superviso
     Route::delete('/exams/{exam}/questions/{question}', [ExamController::class, 'destroyQuestion'])
         ->name('exams.questions.destroy');
 
+    // Uji terpandu
+    Route::post('/uji-terpandu', [GuidedTestController::class, 'store'])->name('guided.store');
+    Route::get('/uji-terpandu/{exam}', [GuidedTestController::class, 'results'])->name('guided.results');
+    Route::get('/uji-terpandu/{exam}/export', [GuidedTestController::class, 'export'])->name('guided.export');
+    Route::get('/uji-terpandu/sesi/{session}', [GuidedTestController::class, 'session'])->name('guided.session');
+    Route::patch('/uji-terpandu/sesi/{session}', [GuidedTestController::class, 'updateSession'])->name('guided.session.update');
+    Route::patch('/uji-terpandu/langkah/{step}', [GuidedTestController::class, 'updateStep'])->name('guided.step.update');
+
     // Monitoring
     Route::get('/monitor/exam/{exam}', [SupervisorController::class, 'monitorExam'])
         ->name('monitor.exam');
@@ -136,6 +145,10 @@ Route::middleware(['auth', 'student'])->prefix('student')->name('student.')->gro
     // Submit exam
     Route::post('/session/{session}/submit', [ExamSessionController::class, 'submit'])
         ->name('exams.submit');
+
+    // Uji terpandu: catat langkah yang sudah dijalankan
+    Route::post('/session/{session}/langkah', [GuidedTestController::class, 'storeStep'])
+        ->name('exams.step');
 
     // View result
     Route::get('/session/{session}/result', [ExamSessionController::class, 'result'])

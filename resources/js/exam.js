@@ -81,6 +81,9 @@
         if (isSubmitting) return;
         proctoring.start();
         unlockExam();
+        if (window.GuidedTest) {
+            window.GuidedTest.begin(() => window.confirmSubmit());
+        }
     }
 
     /**

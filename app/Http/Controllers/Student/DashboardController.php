@@ -19,7 +19,7 @@ class DashboardController extends Controller
             ->orderBy('code')
             ->get();
 
-        $sessions = $user->examSessions()->pluck('status', 'exam_id');
+        $sessions = $user->gradedSessions()->pluck('status', 'exam_id');
 
         $upcomingExams = Exam::visibleTo($user)
             ->with('course')
@@ -31,7 +31,7 @@ class DashboardController extends Controller
             ->reject(fn ($exam) => in_array($sessions[$exam->id] ?? null, ['completed', 'flagged']))
             ->take(5);
 
-        $recentResults = $user->examSessions()
+        $recentResults = $user->gradedSessions()
             ->with('exam.course')
             ->whereIn('status', ['completed', 'flagged'])
             ->latest('ended_at')
@@ -41,8 +41,8 @@ class DashboardController extends Controller
         $stats = [
             'courses' => $courses->count(),
             'open_exams' => $upcomingExams->filter(fn ($e) => $e->availability === 'open')->count(),
-            'completed' => $user->examSessions()->whereIn('status', ['completed', 'flagged'])->count(),
-            'average' => round((float) $user->examSessions()->whereIn('status', ['completed', 'flagged'])->get()->avg('percentage_score'), 1),
+            'completed' => $user->gradedSessions()->whereIn('status', ['completed', 'flagged'])->count(),
+            'average' => round((float) $user->gradedSessions()->whereIn('status', ['completed', 'flagged'])->get()->avg('percentage_score'), 1),
         ];
 
         return view('student.dashboard', compact('courses', 'upcomingExams', 'recentResults', 'stats', 'sessions'));

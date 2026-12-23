@@ -27,7 +27,7 @@ class CourseController extends Controller
 
         $course->load(['lecturer', 'materials'])->loadCount('students');
         $exams = $course->exams()->where('is_active', true)->withCount('questions')->orderBy('available_from')->get();
-        $sessions = $user->examSessions()->whereIn('exam_id', $exams->pluck('id'))->get()->keyBy('exam_id');
+        $sessions = $user->gradedSessions()->whereIn('exam_id', $exams->pluck('id'))->get()->keyBy('exam_id');
 
         return view('student.courses.show', compact('course', 'exams', 'sessions'));
     }

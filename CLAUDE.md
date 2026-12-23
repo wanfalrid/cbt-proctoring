@@ -89,6 +89,11 @@ One "leaving the exam" episode records exactly one event: `tab_switch` when the 
 
 `look_away`, `look_down`, `face_missing` and `multi_face` each record one event per episode. A `multi_face` episode ends only after `multiFaceResetDelay` (1000 ms) without a second face, so detector flicker does not create new events. Guarded by `tests/js/visual-rules.test.mjs`.
 
+### Guided test (Uji Terpandu)
+
+Built-in accuracy test. Dosen clicks "Buat uji terpandu" (`GuidedTestController::store`) to create an exam with `ujian.is_guided_test`. The student page shows cues (`resources/js/guided-test.js`) and posts the real start/end of every step to `langkah_uji`. `App\Support\GuidedTest` holds the script (`STEPS`), matches steps with `kejadian_pemantauan` (window: step start to end + `GRACE_MS`) and computes accuracy, precision, recall and F1. The cue module must never read detector output, otherwise the ground truth stops being independent.
+One student account runs many participants, each with a code in `sesi_ujian.test_info`; guided sessions never count as grades (`User::gradedSessions()`). Steps or sessions can only be left out with a stored reason. Guarded by `tests/Feature/GuidedTestTest.php`; end to end with a 3D head video in `tests/blackbox/guided.py`.
+
 ### Readiness check on the consent page
 
 `consent.js` calls `ProctoringModule.checkReadiness()` (camera + MediaPipe model) before "Mulai ujian" is enabled, so problems are solved before `started_at` exists. The camera gate below is the second line of defence.
@@ -110,10 +115,11 @@ When connectivity drops, `proctoring.js` queues logs and events locally, then ba
 
 ### Frontend build
 
-Vite compiles five entry points (see `vite.config.js`):
+Vite compiles six entry points (see `vite.config.js`):
 - `resources/js/app.js` — Bootstrap + Alpine.js global setup
 - `resources/js/proctoring.js` — MediaPipe AI module (loaded only on exam pages)
 - `resources/js/exam.js` — Exam interface logic
+- `resources/js/guided-test.js` — Cue panel of the guided test
 - `resources/js/consent.js` — Camera and detector check on the consent page
 - `resources/css/app.css` — Tailwind CSS
 
@@ -121,7 +127,7 @@ Vite compiles five entry points (see `vite.config.js`):
 
 Default connection is SQLite (`database/database.sqlite`). Tests use SQLite in-memory. Switch to MySQL by setting `DB_CONNECTION=mysql` and related vars in `.env`. Migrations in `database/migrations/` numbered `2024_01_01_00000*`.
 
-Domain tables use Indonesian names (models set `$table`): `pengguna`, `kelas`, `peserta_kelas`, `materi`, `ujian`, `soal`, `sesi_ujian`, `log_pemantauan`, `kejadian_pemantauan`. They are created with English names and renamed by `2026_12_22_000001_rename_tables_to_indonesian`. Column names stay English (Laravel convention). Use the Indonesian table names in `exists:`/`unique:` rules and `assertDatabaseHas`.
+Domain tables use Indonesian names (models set `$table`): `pengguna`, `kelas`, `peserta_kelas`, `materi`, `ujian`, `soal`, `sesi_ujian`, `log_pemantauan`, `kejadian_pemantauan`, `langkah_uji`. The original ones are created with English names and renamed by `2026_12_22_000001_rename_tables_to_indonesian`. Column names stay English (Laravel convention). Use the Indonesian table names in `exists:`/`unique:` rules and `assertDatabaseHas`.
 
 Key schema decisions:
 - `soal.options` is a JSON array; `soal.correct_option` is an integer index into that array

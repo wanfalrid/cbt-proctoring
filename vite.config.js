@@ -9,6 +9,7 @@ export default defineConfig({
                 "resources/css/app.css",
                 "resources/js/app.js",
                 "resources/js/proctoring.js",
+                "resources/js/guided-test.js",
                 "resources/js/exam.js",
                 "resources/js/consent.js",
             ],

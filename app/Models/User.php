@@ -144,6 +144,15 @@ class User extends Authenticatable
     }
 
     /**
+     * Sesi ujian biasa. Uji terpandu tidak dinilai dan boleh diulang,
+     * sehingga tidak ikut dalam nilai maupun daftar ujian yang selesai.
+     */
+    public function gradedSessions(): HasMany
+    {
+        return $this->examSessions()->whereRelation('exam', 'is_guided_test', false);
+    }
+
+    /**
      * Get proctoring logs for this user.
      */
     public function proctoringLogs(): HasMany

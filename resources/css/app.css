@@ -285,3 +285,11 @@
 
 .face-ok { color: var(--color-success); }
 .face-bad { color: var(--color-danger); }
+
+/* Panel aba-aba uji terpandu: warna menandai fase agar terbaca dari sudut mata */
+.guided-panel[data-phase="prepare"] { border-color: #d48806; background-color: var(--color-warning-soft); }
+.guided-panel[data-phase="go"] { border-color: var(--color-accent); background-color: var(--color-accent); color: #fff; }
+.guided-panel[data-phase="go"] .text-muted { color: #dbe6f4; }
+.guided-panel[data-phase="rest"],
+.guided-panel[data-phase="done"] { border-color: var(--color-success); background-color: var(--color-success-soft); }
+.guided-panel[data-phase="error"] { border-color: var(--color-danger); background-color: var(--color-danger-soft); }

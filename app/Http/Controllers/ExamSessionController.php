@@ -32,7 +32,7 @@ class ExamSessionController extends Controller
             ->get();
 
         // Get user's existing sessions
-        $userSessions = Auth::user()->examSessions()
+        $userSessions = Auth::user()->gradedSessions()
             ->pluck('status', 'exam_id')
             ->toArray();
 
@@ -51,6 +51,12 @@ class ExamSessionController extends Controller
             return redirect()
                 ->route('student.exams.available')
                 ->with('error', 'Ujian ini sedang tidak tersedia.');
+        }
+
+        if ($exam->is_guided_test) {
+            $running = Auth::user()->examSessions()->where('exam_id', $exam->id)->where('status', 'in_progress')->latest('id')->first();
+
+            return view('student.exams.consent', ['exam' => $exam, 'running' => $running]);
         }
 
         // Check if user already has a completed session
@@ -80,6 +86,10 @@ class ExamSessionController extends Controller
             return redirect()
                 ->route('student.exams.available')
                 ->with('error', 'Ujian ini sedang tidak tersedia.');
+        }
+
+        if ($exam->is_guided_test && $request->has('code')) {
+            return $this->startGuidedTest($request, $exam);
         }
 
         // Check for existing active session
@@ -115,6 +125,56 @@ class ExamSessionController extends Controller
             'ip_address' => $request->ip(),
             'user_agent' => $request->userAgent(),
             'answers' => [],
+        ]);
+
+        return redirect()->route('student.exams.take', $session);
+    }
+
+    /**
+     * Uji terpandu: satu akun dipakai bergantian, tiap peserta memakai kode sendiri.
+     */
+    private function startGuidedTest(Request $request, Exam $exam): RedirectResponse
+    {
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:20', 'regex:/^[A-Za-z0-9][A-Za-z0-9 _-]*$/'],
+            'glasses' => 'required|boolean',
+            'lighting' => 'required|in:terang,redup',
+            'distance_cm' => 'required|integer|min:20|max:150',
+        ], [], ['code' => 'kode peserta', 'glasses' => 'kacamata', 'lighting' => 'pencahayaan', 'distance_cm' => 'jarak duduk']);
+
+        $code = strtoupper(trim($data['code']));
+        $used = $exam->sessions()->whereIn('status', ['completed', 'flagged'])->get()
+            ->contains(fn ($s) => ($s->test_info['code'] ?? null) === $code && empty($s->test_info['excluded']));
+        if ($used) {
+            return back()->withInput()->withErrors(['code' => "Kode $code sudah dipakai. Pakai kode lain, atau minta dosen mengecualikan sesi lamanya."]);
+        }
+
+        // Klik ganda atau kode yang sama: lanjutkan sesi yang sedang berjalan
+        $running = Auth::user()->examSessions()->where('exam_id', $exam->id)->where('status', 'in_progress');
+        $same = (clone $running)->get()->first(fn ($s) => ($s->test_info['code'] ?? null) === $code);
+        if ($same) {
+            return redirect()->route('student.exams.take', $same);
+        }
+
+        // Sesi peserta sebelumnya yang tidak selesai ditutup agar tidak tercampur
+        $running->update(['status' => 'abandoned', 'ended_at' => now()]);
+
+        $session = ExamSession::create([
+            'exam_id' => $exam->id,
+            'user_id' => Auth::id(),
+            'started_at' => now(),
+            'status' => 'in_progress',
+            'consent_given' => true,
+            'camera_granted' => $request->boolean('camera_granted'),
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'answers' => [],
+            'test_info' => [
+                'code' => $code,
+                'glasses' => (bool) $data['glasses'],
+                'lighting' => $data['lighting'],
+                'distance_cm' => (int) $data['distance_cm'],
+            ],
         ]);
 
         return redirect()->route('student.exams.take', $session);

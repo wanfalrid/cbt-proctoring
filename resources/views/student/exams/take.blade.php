@@ -51,6 +51,9 @@
     <main id="exam-main" inert class="mx-auto grid max-w-[1320px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         {{-- Soal --}}
         <section id="questions-container" class="min-w-0">
+            @if ($exam->is_guided_test)
+                @include('student.exams._guided-panel')
+            @endif
             @foreach ($questions as $index => $question)
                 <article class="question-card card {{ $index > 0 ? 'hidden' : '' }}"
                          data-question-index="{{ $index }}"
@@ -191,12 +194,22 @@
                 heartbeat: '{{ route('api.proctoring.heartbeat', $session) }}',
                 result: '{{ route('student.exams.result', $session) }}'
             },
-            savedAnswers: @json($session->answers ?? [])
+            savedAnswers: @json($session->answers ?? []),
+            @if ($exam->is_guided_test)
+            guidedTest: {
+                steps: @json(\App\Support\GuidedTest::clientSteps()),
+                done: @json($session->guidedSteps->pluck('step_key')),
+                route: '{{ route('student.exams.step', $session) }}'
+            },
+            @endif
         };
     </script>
 
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/face_detection.js" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    @if ($exam->is_guided_test)
+        @vite('resources/js/guided-test.js')
+    @endif
     @vite(['resources/js/proctoring.js', 'resources/js/exam.js'])
 </body>
 </html>
