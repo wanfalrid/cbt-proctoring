@@ -33,6 +33,14 @@
                     <div class="flex justify-between gap-4 px-5 py-3"><dt class="text-muted">Total poin</dt><dd class="tabular-nums">{{ $exam->questions->sum('points') }}</dd></div>
                     <div class="flex justify-between gap-4 px-5 py-3"><dt class="text-muted">Nilai lulus</dt><dd class="tabular-nums">{{ $exam->passing_score }}%</dd></div>
                     <div class="flex justify-between gap-4 px-5 py-3"><dt class="text-muted">Batas skor pelanggaran</dt><dd class="tabular-nums">{{ $exam->max_proctoring_score }}</dd></div>
+                    <div class="px-5 py-3">
+                        <dt class="text-muted">Bobot pelanggaran</dt>
+                        <dd class="mt-1 space-y-1">
+                            @foreach ($exam->scoreWeights() as $type => $weight)
+                                <div class="flex justify-between gap-4"><span>{{ \App\Models\ProctoringEvent::WEIGHTED_TYPES[$type] }}</span><span class="tabular-nums">{{ $weight }}</span></div>
+                            @endforeach
+                        </dd>
+                    </div>
                     <div class="flex justify-between gap-4 px-5 py-3"><dt class="text-muted">Acak soal</dt><dd>{{ $exam->shuffle_questions ? 'Ya' : 'Tidak' }}</dd></div>
                     <div class="flex justify-between gap-4 px-5 py-3"><dt class="text-muted">Acak pilihan</dt><dd>{{ $exam->shuffle_options ? 'Ya' : 'Tidak' }}</dd></div>
                 </dl>

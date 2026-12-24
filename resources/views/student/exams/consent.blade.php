@@ -16,15 +16,16 @@
                 <div class="card-header"><h2 class="section-title">Aturan selama ujian</h2></div>
                 <div class="card-body">
                     <p class="text-sm text-muted">Setiap pelanggaran menambah skor. Jika skor mencapai {{ $exam->max_proctoring_score }}, sesi Anda ditandai dan ditinjau dosen.</p>
+                    @php $weights = $exam->scoreWeights(); @endphp
                     <table class="mt-4 w-full text-sm">
                         <tbody class="divide-y divide-line">
                             @foreach ([
-                                ['Wajah tidak terlihat di kamera', 2],
-                                ['Menoleh terlalu jauh dari layar', 2],
-                                ['Menunduk terlalu lama', 2],
-                                ['Berpindah tab browser', 3],
-                                ['Meninggalkan jendela ujian', 3],
-                                ['Ada lebih dari satu wajah di kamera', 5],
+                                ['Wajah tidak terlihat di kamera', $weights['face_missing']],
+                                ['Menoleh terlalu jauh dari layar', $weights['look_away']],
+                                ['Menunduk terlalu lama', $weights['look_down']],
+                                ['Berpindah tab browser', $weights['tab_switch']],
+                                ['Meninggalkan jendela ujian', $weights['window_blur']],
+                                ['Ada lebih dari satu wajah di kamera', $weights['multi_face']],
                             ] as [$rule, $pts])
                                 <tr><td class="py-2.5">{{ $rule }}</td><td class="py-2.5 text-right font-semibold tabular-nums text-danger">+{{ $pts }}</td></tr>
                             @endforeach

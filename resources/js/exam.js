@@ -62,6 +62,7 @@
             sessionId: config.sessionId,
             routes: config.routes,
             csrfToken: config.csrfToken,
+            scoreWeights: config.scoreWeights,
             onStatusChange: (status) => {
                 console.log("[Exam] Proctoring status:", status);
             },

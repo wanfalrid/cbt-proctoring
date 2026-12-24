@@ -155,7 +155,7 @@ class ProctoringController extends Controller
 
         $validated['exam_session_id'] = $session->id;
         $validated['user_id'] = Auth::id();
-        $validated['score_delta'] = ProctoringEvent::getScoreDelta($validated['event_type']);
+        $validated['score_delta'] = $session->exam->scoreWeight($validated['event_type']);
 
         try {
             $event = ProctoringEvent::create($validated);
@@ -212,7 +212,7 @@ class ProctoringController extends Controller
                 foreach ($validated['events'] as $eventData) {
                     $eventData['exam_session_id'] = $session->id;
                     $eventData['user_id'] = Auth::id();
-                    $eventData['score_delta'] = ProctoringEvent::getScoreDelta($eventData['event_type']);
+                    $eventData['score_delta'] = $session->exam->scoreWeight($eventData['event_type']);
 
                     $event = ProctoringEvent::create($eventData);
 

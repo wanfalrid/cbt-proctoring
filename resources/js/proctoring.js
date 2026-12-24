@@ -49,7 +49,7 @@ class ProctoringModule {
             logInterval: 1000, // Send logs every 1 second
             heartbeatInterval: 10000, // Heartbeat every 10 seconds
 
-            // Score deltas
+            // Bobot bawaan; bobot per ujian dikirim lewat config.scoreWeights
             scores: {
                 faceMissing: 2,
                 lookAway: 2,
@@ -111,6 +111,18 @@ class ProctoringModule {
         this.processingInterval = null;
         this.logInterval = null;
         this.heartbeatInterval = null;
+
+        // Bobot yang diatur dosen untuk ujian ini (skor resmi tetap dihitung server)
+        const w = config.scoreWeights || {};
+        const s = this.config.scores;
+        this.config.scores = {
+            faceMissing: w.face_missing ?? s.faceMissing,
+            lookAway: w.look_away ?? s.lookAway,
+            lookDown: w.look_down ?? s.lookDown,
+            multiFace: w.multi_face ?? s.multiFace,
+            tabSwitch: w.tab_switch ?? s.tabSwitch,
+            windowBlur: w.window_blur ?? s.windowBlur,
+        };
 
         // Callbacks
         this.onStatusChange = config.onStatusChange || (() => {});

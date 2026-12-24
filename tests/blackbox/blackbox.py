@@ -419,6 +419,33 @@ async def main():
             return f"Saat gagal tombol nonaktif ({locked}); setelah Periksa lagi tombol aktif ({ready}); sesi belum dibuat ({belum})", (locked and ready and belum), pg
         await record("BB-39", "Kerjakan ujian", "MediaPipe gagal dimuat pada halaman persetujuan", "MediaPipe diblokir lalu dibuka", "Ujian belum dapat dimulai dan waktu belum berjalan sampai pemeriksaan berhasil", bb39)
 
+        # ------------------------------------------------ Bobot pelanggaran per ujian
+        async def open_edit(title):
+            await dpg.goto(BASE + "/supervisor/exams"); await dpg.click(f"text={title}"); await dpg.wait_for_load_state("networkidle")
+            await dpg.click("main a:has-text('Ubah')"); await dpg.wait_for_load_state("networkidle")
+
+        async def bb40():
+            await open_edit("Kuis SQL")
+            await dpg.fill("#weight_look_away", "1"); await dpg.fill("#weight_multi_face", "8")
+            await dpg.click("text=Simpan perubahan"); await dpg.wait_for_load_state("networkidle")
+            t = await text(dpg)
+            return "Pesan \"Ujian berhasil diperbarui.\", bobot menoleh menjadi 1 dan wajah ganda menjadi 8", ("Ujian berhasil diperbarui" in t and "Menoleh dari layar 1" in t and "Lebih dari satu wajah 8" in t), dpg
+        await record("BB-40", "Kelola ujian", "Dosen mengubah bobot pelanggaran suatu ujian", "Kuis SQL, menoleh 1, wajah ganda 8", "Bobot tersimpan pada ujian tersebut", bb40)
+
+        async def bb41():
+            await open_edit("Kuis SQL")
+            await dpg.fill("#weight_multi_face", "11")
+            await dpg.click("text=Simpan perubahan"); await dpg.wait_for_timeout(800)
+            msg = await dpg.eval_on_selector("#weight_multi_face", "e => e.validationMessage")
+            return f"Formulir tidak terkirim; peramban menolak nilai (\"{msg}\")", ("/edit" in dpg.url and msg != ""), dpg
+        await record("BB-41", "Kelola ujian", "Bobot pelanggaran di atas maksimum", "Bobot 11 (rentang 0–10)", "Ditolak, nilai di luar batas", bb41)
+
+        async def bb42():
+            await dpg.goto(BASE + "/supervisor/exams/1/edit"); await dpg.wait_for_load_state("networkidle")
+            n = await dpg.locator("input[id^=weight_]:disabled").count(); t = await text(dpg)
+            return f"{n} isian bobot nonaktif dengan keterangan \"Bobot dikunci karena ujian ini sudah dikerjakan peserta.\"", (n == 6 and "Bobot dikunci" in t), dpg
+        await record("BB-42", "Kelola ujian", "Mengubah bobot setelah ada peserta", "Kuis Dasar yang sudah dikerjakan Alice", "Bobot terkunci", bb42)
+
         await browser.close()
     json.dump(results, open("/tmp/bb/results.json", "w"), ensure_ascii=False, indent=1)
 

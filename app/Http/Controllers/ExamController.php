@@ -4,12 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\Course;
 use App\Models\Exam;
+use App\Models\ProctoringEvent;
 use App\Models\Question;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -27,6 +29,7 @@ class ExamController extends Controller
         'available_from' => 'waktu mulai',
         'available_until' => 'waktu selesai',
         'max_proctoring_score' => 'batas skor pelanggaran',
+        'score_weights.*' => 'bobot',
     ];
 
     /**
@@ -76,13 +79,14 @@ class ExamController extends Controller
             'shuffle_questions' => 'boolean',
             'shuffle_options' => 'boolean',
             'max_proctoring_score' => 'required|integer|min:10|max:200',
+            ...$this->weightRules(),
         ], [], self::ATTRIBUTES);
 
         $validated['created_by'] = $this->ownerFor($validated['course_id'] ?? null);
         $validated['shuffle_questions'] = $request->boolean('shuffle_questions');
         $validated['shuffle_options'] = $request->boolean('shuffle_options');
 
-        $exam = Exam::create($validated);
+        $exam = Exam::create($this->withWeights($validated));
 
         return redirect()
             ->route('supervisor.exams.questions.create', $exam)
@@ -131,11 +135,17 @@ class ExamController extends Controller
             'shuffle_questions' => 'boolean',
             'shuffle_options' => 'boolean',
             'max_proctoring_score' => 'required|integer|min:10|max:200',
+            ...$this->weightRules(),
         ], [], self::ATTRIBUTES);
 
         $validated['is_active'] = $request->boolean('is_active');
         $validated['shuffle_questions'] = $request->boolean('shuffle_questions');
         $validated['shuffle_options'] = $request->boolean('shuffle_options');
+
+        $validated = $this->withWeights($validated, $exam);
+        if ($exam->weightsLocked() && ($validated['score_weights'] ?? $exam->scoreWeights()) != $exam->scoreWeights()) {
+            throw ValidationException::withMessages(['score_weights' => 'Bobot tidak dapat diubah karena ujian ini sudah dikerjakan peserta.']);
+        }
 
         $exam->update($validated);
 
@@ -222,6 +232,25 @@ class ExamController extends Controller
         return redirect()
             ->route('supervisor.exams.questions.create', $exam)
             ->with('success', 'Soal dihapus.');
+    }
+
+    private function weightRules(): array
+    {
+        return ['score_weights' => 'sometimes|array:'.implode(',', array_keys(ProctoringEvent::WEIGHTED_TYPES)),
+            'score_weights.*' => 'required|integer|min:0|max:'.ProctoringEvent::MAX_WEIGHT];
+    }
+
+    /**
+     * Lengkapi bobot yang dikirim menjadi enam angka bulat.
+     */
+    private function withWeights(array $validated, ?Exam $exam = null): array
+    {
+        if (isset($validated['score_weights'])) {
+            $validated['score_weights'] = array_map('intval', $validated['score_weights'] + ($exam ?? new Exam)->scoreWeights());
+            $validated['score_weights'] = array_replace(ProctoringEvent::WEIGHTED_TYPES, $validated['score_weights']);
+        }
+
+        return $validated;
     }
 
     /**

@@ -183,6 +183,7 @@
             examId: {{ $exam->id }},
             remainingTime: {{ $session->remaining_time }},
             totalQuestions: {{ count($questions) }},
+            scoreWeights: @json($exam->scoreWeights()),
             csrfToken: '{{ csrf_token() }}',
             routes: {
                 saveAnswer: '{{ route('student.exams.answer', $session) }}',

@@ -75,7 +75,7 @@ Supervisor dashboard polls:
   → GET /supervisor/liveData             (JSON endpoint, polled by Alpine.js)
 ```
 
-Violation scoring deltas are defined in `ProctoringEvent::SCORE_DELTAS`. The session `proctoring_score` is always recomputed server-side as the sum of `score_delta` of stored events (`ExamSession::recalculateProctoringScore()`, i.e. S = Σ wᵢ·nᵢ). The `current_score` sent with logs is telemetry only and never changes the session score (prevents double counting when a log arrives before its event or when offline queues are flushed). `ExamSession::isHighRisk()` checks `proctoring_score >= max_proctoring_score`. Guarded by `tests/Feature/ProctoringScoreTest.php`.
+Default violation weights are defined in `ProctoringEvent::SCORE_DELTAS`; a lecturer can override the six violation weights per exam (`ujian.score_weights`, JSON, 0 to 10, null = defaults) in the exam form. Always read them through `Exam::scoreWeights()/scoreWeight()`, never hardcode them in views or JS. Weights are locked once the exam has a session, so every participant of one exam is scored the same way (`tests/Feature/ScoreWeightsTest.php`). The session `proctoring_score` is always recomputed server-side as the sum of `score_delta` of stored events (`ExamSession::recalculateProctoringScore()`, i.e. S = Σ wᵢ·nᵢ). The `current_score` sent with logs is telemetry only and never changes the session score (prevents double counting when a log arrives before its event or when offline queues are flushed). `ExamSession::isHighRisk()` checks `proctoring_score >= max_proctoring_score`. Guarded by `tests/Feature/ProctoringScoreTest.php`.
 
 ### Browser monitor (tab_switch / window_blur)
 

@@ -38,11 +38,26 @@
 
     <fieldset class="border-t border-line pt-6">
         <legend class="section-title mb-1">Pengawasan</legend>
-        <p class="mb-4 text-sm text-muted">Setiap pelanggaran menambah skor: wajah tidak terlihat +2, menoleh +2, menunduk +2, pindah tab +3, jendela kehilangan fokus +3, lebih dari satu wajah +5. Sesi yang mencapai batas skor ditandai untuk ditinjau.</p>
+        <p class="mb-4 text-sm text-muted">Setiap pelanggaran menambah skor sebesar bobotnya. Sesi yang mencapai batas skor ditandai untuk ditinjau.</p>
         <div class="grid gap-5 sm:grid-cols-2">
             <x-field label="Batas skor pelanggaran" name="max_proctoring_score" required hint="Antara 10 dan 200. Bawaan sistem: 50.">
                 <x-text-input id="max_proctoring_score" type="number" min="10" max="200" name="max_proctoring_score" :value="old('max_proctoring_score', $exam->max_proctoring_score ?? 50)" required />
             </x-field>
+        </div>
+        @php $weights = $exam->scoreWeights(); $locked = $exam->weightsLocked(); @endphp
+        <div class="mt-5">
+            <p class="label">Bobot pelanggaran</p>
+            <div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                @foreach (\App\Models\ProctoringEvent::WEIGHTED_TYPES as $type => $text)
+                    <div>
+                        <label for="weight_{{ $type }}" class="text-sm text-muted">{{ $text }}</label>
+                        <x-text-input id="weight_{{ $type }}" type="number" min="0" max="{{ \App\Models\ProctoringEvent::MAX_WEIGHT }}" name="score_weights[{{ $type }}]" class="mt-1" :value="old('score_weights.'.$type, $weights[$type])" :disabled="$locked" required />
+                        <x-input-error :messages="$errors->get('score_weights.'.$type)" />
+                    </div>
+                @endforeach
+            </div>
+            <p class="hint">{{ $locked ? 'Bobot dikunci karena ujian ini sudah dikerjakan peserta.' : 'Antara 0 dan 10. Isi 0 bila pelanggaran itu tidak menambah skor. Bobot dikunci setelah ada peserta yang memulai ujian.' }}</p>
+            <x-input-error :messages="$errors->get('score_weights')" />
         </div>
         <div class="mt-5 space-y-3">
             <label class="flex items-center gap-3 text-sm">

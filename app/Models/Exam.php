@@ -30,6 +30,7 @@ class Exam extends Model
         'shuffle_questions',
         'shuffle_options',
         'max_proctoring_score',
+        'score_weights',
     ];
 
     protected function casts(): array
@@ -41,7 +42,31 @@ class Exam extends Model
             'shuffle_questions' => 'boolean',
             'shuffle_options' => 'boolean',
             'is_guided_test' => 'boolean',
+            'score_weights' => 'array',
         ];
+    }
+
+    /**
+     * Bobot enam jenis pelanggaran pada ujian ini; yang tidak diatur memakai bobot bawaan.
+     */
+    public function scoreWeights(): array
+    {
+        return collect(ProctoringEvent::WEIGHTED_TYPES)
+            ->map(fn ($label, $type) => (int) ($this->score_weights[$type] ?? ProctoringEvent::getScoreDelta($type)))
+            ->all();
+    }
+
+    public function scoreWeight(string $eventType): int
+    {
+        return $this->scoreWeights()[$eventType] ?? ProctoringEvent::getScoreDelta($eventType);
+    }
+
+    /**
+     * Bobot dikunci sejak ada peserta, agar semua peserta satu ujian dinilai dengan bobot yang sama.
+     */
+    public function weightsLocked(): bool
+    {
+        return $this->exists && $this->sessions()->exists();
     }
 
     /**

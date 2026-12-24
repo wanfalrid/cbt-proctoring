@@ -57,6 +57,20 @@ class ProctoringEvent extends Model
         self::TYPE_CONNECTION_RESTORED => 0,
     ];
 
+    /**
+     * Jenis pelanggaran yang bobotnya dapat diatur dosen, beserta labelnya di formulir ujian.
+     */
+    public const WEIGHTED_TYPES = [
+        self::TYPE_LOOK_AWAY => 'Menoleh dari layar',
+        self::TYPE_LOOK_DOWN => 'Menunduk',
+        self::TYPE_FACE_MISSING => 'Wajah tidak terlihat',
+        self::TYPE_TAB_SWITCH => 'Pindah tab',
+        self::TYPE_WINDOW_BLUR => 'Pindah aplikasi',
+        self::TYPE_MULTI_FACE => 'Lebih dari satu wajah',
+    ];
+
+    public const MAX_WEIGHT = 10;
+
     protected $table = 'kejadian_pemantauan';
 
     protected $fillable = [
@@ -95,7 +109,7 @@ class ProctoringEvent extends Model
     }
 
     /**
-     * Get the default score delta for an event type.
+     * Bobot bawaan. Untuk bobot yang berlaku pada suatu ujian, pakai Exam::scoreWeight().
      */
     public static function getScoreDelta(string $eventType): int
     {
