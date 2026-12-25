@@ -64,7 +64,7 @@
                 <section class="card">
                     <div class="card-header"><h2 class="section-title">Yang akan Anda lakukan</h2></div>
                     <div class="card-body space-y-3 text-sm">
-                        <p>Selama sekitar 5 menit Anda mengerjakan soal ringan dan mengikuti aba-aba di layar: menoleh, menunduk, keluar dari kamera, serta membuka tab dan jendela lain. Di satu langkah perlu wajah kedua: teman Anda masuk ke kamera sebentar, atau Anda mengangkat foto wajah di HP.</p>
+                        <p>Selama sekitar 4 menit Anda mengerjakan soal ringan dan mengikuti aba-aba di layar: menoleh, menunduk, keluar dari kamera, serta membuka tab dan jendela lain. Di satu langkah perlu wajah kedua: teman Anda masuk ke kamera sebentar, atau Anda mengangkat foto wajah di HP.</p>
                         <p>Kalau sendirian, siapkan HP dengan <strong class="font-semibold">foto wajah orang lain</strong> yang menghadap depan. Foto itu hanya dilihat kamera, tidak dikirim atau disimpan.</p>
                         <p>Aplikasi membaca wajah Anda langsung di laptop ini. <strong class="font-semibold">Video dan foto tidak dikirim maupun disimpan.</strong> Yang disimpan adalah angka arah kepala, jumlah wajah, jenis kejadian, waktu aba-aba, jenis peramban, dan isian formulir ini. Nama dan email disimpan terpisah, hanya terlihat oleh pengelola pengujian, dan tidak ditulis di laporan.</p>
                     </div>

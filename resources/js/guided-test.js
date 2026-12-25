@@ -8,6 +8,7 @@
     "use strict";
 
     const REST_MS = 5000; // sama dengan GuidedTest::REST_MS, jeda agar kepala kembali ke posisi normal
+    const READY_MS = 2000; // sisa tunggu setelah "Saya siap", supaya tangan sempat lepas dari mouse
     const TICK_MS = 100;
 
     const config = window.examConfig?.guidedTest;
@@ -16,6 +17,7 @@
     const el = (id) => document.getElementById(id);
     const panel = el("guided-panel");
     let paused = false;
+    let ready = false;
     let audio = null;
 
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -56,12 +58,16 @@
         document.querySelectorAll(".question-card").forEach((card) => (card.inert = !work));
     }
 
-    /** Hitung mundur. Jeda hanya berlaku bila pausable, yaitu di luar gerakan. extra menambah angka yang tampil. */
+    /**
+     * Hitung mundur. Jeda dan "Saya siap" hanya berlaku bila pausable, yaitu pada masa tunggu.
+     * Lama gerakan dan masa berhenti selalu penuh. extra menambah angka yang tampil.
+     */
     async function countdown(ms, pausable, extra = 0) {
         let left = ms;
         let last = Date.now();
         el("guided-count").hidden = false;
         while (left > 0) {
+            if (pausable && ready) left = Math.min(left, READY_MS);
             el("guided-seconds").textContent = Math.ceil((left + extra) / 1000);
             await sleep(Math.min(TICK_MS, left));
             const now = Date.now();
@@ -132,7 +138,7 @@
     }
 
     async function runStep(step) {
-        const work = step.hold >= 30000; // langkah mengerjakan soal, bukan gerakan
+        const work = step.work; // langkah mengerjakan soal, bukan gerakan
 
         if (work) {
             show("prepare", "Sekarang", "Kerjakan soal di bawah", step.help, { work, unit: "detik lagi ada aba-aba" });
@@ -141,9 +147,10 @@
             show("prepare", step.wait, `Berikutnya: ${step.cue}`, step.help, { unit: "detik lagi mulai" });
             speak(`${step.wait}. Berikutnya, ${step.cue}`);
         }
-        el("guided-pause").hidden = work;
+        ready = false;
+        el("guided-pause").hidden = el("guided-ready").hidden = work;
         await countdown(step.prepare, true, work ? step.hold : 0);
-        el("guided-pause").hidden = true;
+        el("guided-pause").hidden = el("guided-ready").hidden = true;
 
         if (!work) show("go", "Lakukan sekarang", step.cue, step.help, { unit: step.hold > 1000 ? "detik, tahan" : "detik" });
         else panel.dataset.phase = "go";
@@ -191,9 +198,16 @@
                 el("guided-cue").textContent = "Lanjutkan pengujian";
                 el("guided-start").textContent = "Lanjutkan";
             }
-            el("guided-pause").addEventListener("click", () => {
-                paused = !paused;
+            const setPaused = (value) => {
+                paused = value;
                 el("guided-pause").textContent = paused ? "Lanjutkan" : "Jeda";
+            };
+            el("guided-pause").addEventListener("click", () => setPaused(!paused));
+            el("guided-ready").addEventListener("click", () => {
+                ready = true;
+                setPaused(false);
+                window.speechSynthesis?.cancel(); // jangan sampai suara menimpa bunyi mulai
+                el("guided-pause").hidden = el("guided-ready").hidden = true;
             });
             // Bunyi baru diizinkan peramban setelah ada klik
             el("guided-start").addEventListener("click", () => {

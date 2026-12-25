@@ -12,13 +12,15 @@ use Illuminate\Support\Collection;
  * Acuan (ground truth) adalah aba-aba yang diberikan. Sebuah kejadian dianggap milik
  * suatu langkah bila waktunya berada dari awal langkah sampai GRACE_MS setelah selesai.
  * Bila belum ada, kejadian yang sesuai pada masa aba-aba tampil juga diterima, karena
- * peserta yang bergerak lebih awal tetap melakukan gerakan yang diminta.
+ * peserta yang bergerak lebih awal tetap melakukan gerakan yang diminta. Peserta boleh
+ * mempersingkat masa aba-aba ("Saya siap"), jadi masa itu tidak pernah dihitung mundur
+ * sampai melewati masa berhenti langkah sebelumnya.
  */
 class GuidedTest
 {
     public const GRACE_MS = 2000;
 
-    /** Lama aba-aba tampil sebelum bunyi mulai. Peserta kadang bergerak lebih awal pada masa ini. */
+    /** Lama paling panjang aba-aba tampil sebelum bunyi mulai. Peserta kadang bergerak lebih awal pada masa ini. */
     public const PREPARE_MS = 8000;
 
     /** Menyiapkan foto di HP butuh waktu lebih lama (membuka kunci layar, mengangkat HP). */
@@ -33,7 +35,7 @@ class GuidedTest
 
     /** hold = lama gerakan (md), expected = jenis kejadian yang seharusnya tercatat */
     public const STEPS = [
-        'normal' => ['label' => 'Mengerjakan soal', 'cue' => 'Kerjakan soal seperti biasa', 'help' => 'Hadap layar dan jawab soal di bawah. Tidak ada gerakan khusus.', 'hold' => 60000, 'expected' => null],
+        'normal' => ['label' => 'Mengerjakan soal', 'cue' => 'Kerjakan soal seperti biasa', 'help' => 'Hadap layar dan jawab soal di bawah. Tidak ada gerakan khusus.', 'hold' => 30000, 'expected' => null],
         'look_quick' => ['label' => 'Menoleh sekilas', 'cue' => 'Menoleh sekilas', 'help' => 'Tengok sebentar ke samping, lalu langsung kembali menghadap layar.', 'hold' => 1000, 'expected' => null],
         'look_left' => ['label' => 'Menoleh ke kiri', 'cue' => 'Menoleh ke kiri, tahan', 'help' => 'Putar kepala ke kiri. Tahan sampai terdengar bunyi selesai.', 'hold' => 5000, 'expected' => Event::TYPE_LOOK_AWAY],
         'look_right' => ['label' => 'Menoleh ke kanan', 'cue' => 'Menoleh ke kanan, tahan', 'help' => 'Putar kepala ke kanan. Tahan sampai terdengar bunyi selesai.', 'hold' => 5000, 'expected' => Event::TYPE_LOOK_AWAY],
@@ -43,7 +45,7 @@ class GuidedTest
         'two_faces' => ['label' => 'Orang lain masuk kamera', 'cue' => 'Pendamping masuk ke kamera', 'help' => 'Peserta tetap di tempat. Pendamping mendekat sampai wajahnya terlihat kamera.', 'hold' => 7000, 'expected' => Event::TYPE_MULTI_FACE],
         'tab' => ['label' => 'Pindah tab', 'cue' => 'Tekan tombol Buka tab lain', 'help' => 'Tombol muncul di sini setelah bunyi pertama. Tab itu menutup sendiri.', 'opens' => 'tab', 'hold' => 6000, 'expected' => Event::TYPE_TAB_SWITCH],
         'app' => ['label' => 'Pindah aplikasi', 'cue' => 'Tekan tombol Buka jendela lain', 'help' => 'Tombol muncul di sini setelah bunyi pertama. Jendela itu menutup sendiri.', 'opens' => 'window', 'hold' => 6000, 'expected' => Event::TYPE_WINDOW_BLUR],
-        'normal_end' => ['label' => 'Mengerjakan soal lagi', 'cue' => 'Kerjakan soal seperti biasa', 'help' => 'Hadap layar dan jawab soal di bawah. Ini langkah terakhir.', 'hold' => 30000, 'expected' => null],
+        'normal_end' => ['label' => 'Mengerjakan soal lagi', 'cue' => 'Kerjakan soal seperti biasa', 'help' => 'Hadap layar dan jawab soal di bawah. Ini langkah terakhir.', 'hold' => 20000, 'expected' => null],
     ];
 
     public const DISTANCES = [
@@ -76,7 +78,7 @@ class GuidedTest
         }
 
         return collect($steps)->map(fn ($s, $key) => [
-            'key' => $key, 'cue' => $s['cue'], 'help' => $s['help'], 'hold' => $s['hold'],
+            'key' => $key, 'cue' => $s['cue'], 'help' => $s['help'], 'hold' => $s['hold'], 'work' => ! in_array($key, self::gestureKeys(), true),
             'wait' => $s['wait'] ?? 'Tunggu, jangan bergerak dulu', 'opens' => $s['opens'] ?? null, 'prepare' => self::prepareMs($session, $key),
         ])->values()->all();
     }
@@ -126,6 +128,7 @@ class GuidedTest
 
         $steps = [];
         $used = [];
+        $previousEnd = null;
         foreach (self::STEPS as $key => $def) {
             $step = $done->get($key);
             if (! $step) {
@@ -142,7 +145,8 @@ class GuidedTest
             });
 
             $hit = $def['expected'] ? $inside->firstWhere('event_type', $def['expected']) : null;
-            $prepareFrom = intdiv($step->started_ms - self::prepareMs($session, $key), 1000);
+            $prepareFrom = intdiv(max($step->started_ms - self::prepareMs($session, $key), $previousEnd ? $previousEnd + self::REST_MS : 0), 1000);
+            $previousEnd = $step->ended_ms;
             if ($def['expected'] && ! $hit) {
                 // Bergerak lebih awal: kejadian yang sesuai muncul saat aba-aba masih kuning
                 $hit = $events->first(fn ($e) => ! isset($used[$e->id]) && $e->event_type === $def['expected']

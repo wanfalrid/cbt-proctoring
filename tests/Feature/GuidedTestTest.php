@@ -277,6 +277,30 @@ class GuidedTestTest extends TestCase
         $this->assertSame(1, $r['types']['look_away']['fp']);
     }
 
+    public function test_a_shortened_wait_never_borrows_an_event_from_the_previous_step(): void
+    {
+        $session = $this->start();
+        $this->perform($session, array_merge(self::PERFECT, ['look_right' => []]));
+        // "Saya siap": menoleh ke kanan mulai 7 detik setelah menoleh ke kiri selesai (5 berhenti + 2 siap)
+        $left = GuidedStep::where('step_key', 'look_left')->first();
+        GuidedStep::where('step_key', 'look_right')->update(['started_ms' => $left->ended_ms + 7000, 'ended_ms' => $left->ended_ms + 12000]);
+        $late = fn (int $ms) => $session->proctoringEvents()->create(['user_id' => $session->user_id, 'event_type' => 'look_away', 'severity' => 'warning',
+            'score_delta' => 2, 'client_timestamp' => \Illuminate\Support\Carbon::createFromTimestampMs($left->ended_ms + $ms)]);
+
+        $event = $late(3500); // masih masa berhenti langkah sebelumnya
+        $this->assertSame(['TP' => 6, 'FN' => 1, 'FP' => 0, 'TN' => 4], $this->summary()['matrix']);
+        $this->assertSame(1, $this->summary()['types']['look_away']['fp']);
+        $event->delete();
+        $late(6000); // sudah masa aba-aba langkahnya sendiri
+        $this->assertSame(['TP' => 7, 'FN' => 0, 'FP' => 0, 'TN' => 4], $this->summary()['matrix']);
+    }
+
+    public function test_only_the_two_question_steps_are_marked_as_work(): void
+    {
+        $steps = collect(GuidedTest::clientSteps($this->start()));
+        $this->assertSame(['normal' => 30000, 'normal_end' => 20000], $steps->where('work', true)->pluck('hold', 'key')->all());
+    }
+
     public function test_sessions_from_before_the_helper_question_still_work(): void
     {
         $session = $this->start();

@@ -2,7 +2,8 @@
 
 Kamera Chrome diganti video kepala 3D yang mengikuti jadwal aba-aba (klik mulai pada detik ke-20).
 Jalankan: php artisan migrate:fresh --seed; php artisan serve;
-          python3 tests/blackbox/guided.py VIDEO FOLDER_GAMBAR [teman|foto]
+          python3 tests/blackbox/guided.py VIDEO FOLDER_GAMBAR [teman|foto] [siap]
+          siap = tekan "Saya siap" 1 detik setelah tiap aba-aba, videonya harus memakai masa tunggu 3 detik
 """
 import asyncio
 import sys
@@ -11,6 +12,7 @@ from playwright.async_api import async_playwright
 
 BASE, VIDEO, OUT = "http://localhost:8000", sys.argv[1], sys.argv[2]
 HELPER = sys.argv[3] if len(sys.argv) > 3 else "teman"
+READY = "siap" in sys.argv[4:]
 LEAD = 20
 INIT = """(() => {
   const md = navigator.mediaDevices, original = md.getUserMedia.bind(md);
@@ -76,6 +78,11 @@ async def main():
         elapsed = await page.evaluate("Date.now() - window.__cam")
         await page.wait_for_timeout(LEAD * 1000 - elapsed)
         await page.click("#guided-start")
+        if READY:
+            await page.evaluate("""() => {
+              const button = document.getElementById('guided-ready');
+              new MutationObserver(() => { if (!button.hidden) setTimeout(() => button.click(), 1000); }).observe(button, { attributes: true, attributeFilter: ['hidden'] });
+            }""")
 
         async def phase(name, cue):
             await page.wait_for_function(
@@ -86,7 +93,7 @@ async def main():
         await page.wait_for_timeout(1500)
         await page.screenshot(path=f"{OUT}/4b_mengerjakan.png")
         await phase("prepare", "ke kiri")
-        await page.wait_for_timeout(2000)
+        await page.wait_for_timeout(400 if READY else 2000)
         await page.screenshot(path=f"{OUT}/5_siap.png")
         await phase("go", "ke kiri")
         await page.wait_for_timeout(1500)
@@ -96,7 +103,7 @@ async def main():
         await page.screenshot(path=f"{OUT}/6b_berhenti.png")
         if HELPER == "foto":
             await phase("prepare", "Angkat foto di HP")
-            await page.wait_for_timeout(2000)
+            await page.wait_for_timeout(400 if READY else 2000)
             await page.screenshot(path=f"{OUT}/6c_foto.png")
         for cue, tab in (("Buka tab", True), ("Buka jendela", False)):
             await phase("go", cue)
